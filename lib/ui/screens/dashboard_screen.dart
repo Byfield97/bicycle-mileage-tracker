@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/component_categories.dart';
 import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
 import '../widgets/component_dialogs.dart';
@@ -520,10 +522,12 @@ class _BikeSummaryCard extends ConsumerWidget {
                 ),
               )
             else
-              // Bespoke bicycle frame CAD blueprint tailored to bike type!
-              BicycleFrameBlueprint(
-                bikeType: stats.bike.bikeType,
-                height: 126,
+              // BikeBar vector blueprint diagram tailored to this bicycle!
+              BikeBarBlueprintCard(
+                style: resolveBikeBarStyle(stats.bike),
+                companion: resolveBikeBarCompanion(stats.bike),
+                bikeTypeLabel: stats.bike.bikeType,
+                height: 132,
               ),
             Padding(
               padding: const EdgeInsets.all(18),

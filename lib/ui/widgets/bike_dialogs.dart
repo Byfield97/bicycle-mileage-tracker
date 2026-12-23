@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/component_categories.dart';
 import '../../state/providers.dart';
+import '../theme/app_theme.dart';
+import 'bike_bar_icons.dart';
 import 'bike_photo_widget.dart';
 
 Future<int?> showBikeEditorDialog(
@@ -42,6 +45,9 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
   late final List<int> _availableYears;
   int? _modelYear;
   late String _bikeType;
+  late BikeBarStyle _iconStyle;
+  late BikeBarCompanion _iconCompanion;
+  bool _userManuallyPickedIcon = false;
 
   String? _existingPhotoFileName;
   String? _pickedPhotoLocalPath;
@@ -62,7 +68,6 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
       _availableYears.sort((a, b) => b.compareTo(a));
     }
 
-    // If editing a legacy bike that only had combined `brandModel`, seed brand
     final initialBrand = (bike != null &&
             bike.brand.trim().isEmpty &&
             bike.model.trim().isEmpty &&
@@ -85,6 +90,15 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
         ? bike.bikeType
         : kBikeTypes.first;
     _existingPhotoFileName = bike?.photoFileName;
+
+    if (bike != null) {
+      _iconStyle = resolveBikeBarStyle(bike);
+      _iconCompanion = resolveBikeBarCompanion(bike);
+      _userManuallyPickedIcon = bike.iconStyle != null;
+    } else {
+      _iconStyle = inferBikeBarStyle(bikeType: _bikeType);
+      _iconCompanion = BikeBarCompanion.none;
+    }
   }
 
   @override
@@ -97,6 +111,24 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
     _initialDistanceController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _maybeAutoUpdateIconStyle() {
+    if (_userManuallyPickedIcon) return;
+    final inferred = inferBikeBarStyle(
+      name: _nameController.text,
+      brand: _brandController.text,
+      model: _modelController.text,
+      bikeType: _bikeType,
+    );
+    if (inferred != _iconStyle) {
+      setState(() {
+        _iconStyle = inferred;
+        if (!_iconStyle.supportsCompanion) {
+          _iconCompanion = BikeBarCompanion.none;
+        }
+      });
+    }
   }
 
   Future<void> _pickPhoto() async {
@@ -139,6 +171,9 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
         if (cleanBrand.isNotEmpty) cleanBrand,
         if (cleanModel.isNotEmpty) cleanModel,
       ].join(' ');
+      final effectiveCompanion = _iconStyle.supportsCompanion
+          ? _iconCompanion.storageKey
+          : BikeBarCompanion.none.storageKey;
 
       final existing = widget.existingBike;
       if (existing == null) {
@@ -154,6 +189,8 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
           initialDistanceMeters: initialMeters,
           notes: _notesController.text,
           photoFileName: finalPhotoFileName,
+          iconStyle: _iconStyle.storageKey,
+          iconCompanion: effectiveCompanion,
         );
         if (mounted) Navigator.of(context).pop(newId);
       } else {
@@ -171,6 +208,8 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
             initialDistanceMeters: initialMeters,
             notes: _notesController.text.trim(),
             photoFileName: Value(finalPhotoFileName),
+            iconStyle: Value(_iconStyle.storageKey),
+            iconCompanion: Value(effectiveCompanion),
           ),
         );
         if (mounted) Navigator.of(context).pop(existing.id);
@@ -183,6 +222,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
+    final scheme = Theme.of(context).colorScheme;
     final isEdit = widget.existingBike != null;
     final hasVisiblePhoto = _pickedPhotoLocalPath != null ||
         (!_removePhoto &&
@@ -192,7 +232,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
     return AlertDialog(
       title: Text(isEdit ? 'Edit Bicycle' : 'Add Bicycle'),
       content: SizedBox(
-        width: 540,
+        width: 580,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -204,7 +244,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                 Row(
                   children: [
                     SizedBox(
-                      width: 112,
+                      width: 118,
                       height: 80,
                       child: _pickedPhotoLocalPath != null
                           ? ClipRRect(
@@ -217,7 +257,9 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                           : BikePhotoView(
                               photoFileName:
                                   _removePhoto ? null : _existingPhotoFileName,
-                              width: 112,
+                              bikeBarStyle: _iconStyle,
+                              bikeBarCompanion: _iconCompanion,
+                              width: 118,
                               height: 80,
                             ),
                     ),
@@ -266,9 +308,119 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                   ],
                 ),
                 const SizedBox(height: 16),
+
+                // BikeBar Icon & Diagram Style Picker
+                Text(
+                  'Icon & Workshop Diagram Style (BikeBar)',
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: BikeBarStyle.values.map((style) {
+                    final selected = style == _iconStyle;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => setState(() {
+                        _iconStyle = style;
+                        _userManuallyPickedIcon = true;
+                        if (!style.supportsCompanion) {
+                          _iconCompanion = BikeBarCompanion.none;
+                        }
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        width: 176,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? scheme.primaryContainer.withValues(alpha: 0.65)
+                              : scheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            width: selected ? 1.8 : 1.0,
+                            color: selected
+                                ? AppTheme.stravaOrange
+                                : scheme.outlineVariant,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BikeBarIcon(
+                              style: style,
+                              companion: selected
+                                  ? _iconCompanion
+                                  : BikeBarCompanion.none,
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurface,
+                              accentColor: selected
+                                  ? AppTheme.stravaOrange
+                                  : scheme.primary,
+                              width: 82,
+                              height: 36,
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              style.displayName,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    fontWeight: selected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+
+                if (_iconStyle.supportsCompanion) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Cargo & Companions',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: BikeBarCompanion.values.map((comp) {
+                      return ChoiceChip(
+                        label: Text(comp.displayName),
+                        selected: _iconCompanion == comp,
+                        onSelected: (_) => setState(() {
+                          _iconCompanion = comp;
+                          _userManuallyPickedIcon = true;
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                const SizedBox(height: 16),
+
                 TextFormField(
                   controller: _nameController,
                   autofocus: !isEdit,
+                  onChanged: (_) => _maybeAutoUpdateIconStyle(),
                   decoration: const InputDecoration(
                     labelText: 'Bicycle Name *',
                     hintText: 'e.g. Tarmac SL7, Commuter, Cargo Rig',
@@ -313,6 +465,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _brandController,
+                        onChanged: (_) => _maybeAutoUpdateIconStyle(),
                         decoration: const InputDecoration(
                           labelText: 'Brand',
                           hintText: 'e.g. Univega, Tarran',
@@ -323,6 +476,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _modelController,
+                        onChanged: (_) => _maybeAutoUpdateIconStyle(),
                         decoration: const InputDecoration(
                           labelText: 'Model',
                           hintText: 'e.g. Gran Turismo, T1 Pro',
@@ -352,7 +506,10 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                             )
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setState(() => _bikeType = v);
+                          if (v != null) {
+                            setState(() => _bikeType = v);
+                            _maybeAutoUpdateIconStyle();
+                          }
                         },
                       ),
                     ),

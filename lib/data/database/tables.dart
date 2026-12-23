@@ -16,6 +16,8 @@ class Bikes extends Table {
       real().withDefault(const Constant(0.0))();
   TextColumn get notes => text().withDefault(const Constant(''))();
   TextColumn get photoFileName => text().nullable()();
+  TextColumn get iconStyle => text().nullable()();
+  TextColumn get iconCompanion => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();

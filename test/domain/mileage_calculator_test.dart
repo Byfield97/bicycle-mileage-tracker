@@ -1,4 +1,5 @@
 import 'package:bicycle_mileage_tracker/data/database/app_database.dart';
+import 'package:bicycle_mileage_tracker/domain/models/bike_bar_style.dart';
 import 'package:bicycle_mileage_tracker/domain/models/distance_unit.dart';
 import 'package:bicycle_mileage_tracker/domain/models/mileage_stats.dart';
 import 'package:bicycle_mileage_tracker/domain/services/mileage_calculator.dart';
@@ -19,6 +20,8 @@ void main() {
     initialDistanceMeters: DistanceUnit.miles.toMeters(500),
     notes: '',
     photoFileName: null,
+    iconStyle: 'road',
+    iconCompanion: 'none',
     isArchived: false,
     createdAt: DateTime(2025, 1, 1),
     updatedAt: DateTime(2025, 1, 1),
@@ -298,6 +301,25 @@ void main() {
       expect(
         DistanceUnit.miles.fromMeters(fleet.mileageBreakdown.lifetimeTotalMeters),
         closeTo(930.0, 0.001),
+      );
+    });
+
+    test('infers BikeBar styles accurately from bike names and types', () {
+      expect(
+        inferBikeBarStyle(name: "'79 Univega Gran Turismo", bikeType: 'Road'),
+        BikeBarStyle.univegaGranTurismo,
+      );
+      expect(
+        inferBikeBarStyle(name: 'Tarran T1 Pro e-Cargo Bike', bikeType: 'E-Cargo Bike'),
+        BikeBarStyle.tarranT1Pro,
+      );
+      expect(
+        inferBikeBarStyle(name: 'Xtracycle Swoop', bikeType: 'Cargo Bike'),
+        BikeBarStyle.longTailCargo,
+      );
+      expect(
+        inferBikeBarStyle(name: 'Santa Cruz Tallboy', bikeType: 'Mountain'),
+        BikeBarStyle.mtb,
       );
     });
   });

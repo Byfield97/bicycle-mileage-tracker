@@ -4,10 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/component_categories.dart';
 import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
 import '../widgets/component_dialogs.dart';
@@ -229,8 +231,10 @@ class _BikeListPane extends ConsumerWidget {
                       children: [
                         BikePhotoView(
                           photoFileName: bs.bike.photoFileName,
-                          width: 48,
-                          height: 48,
+                          bikeBarStyle: resolveBikeBarStyle(bs.bike),
+                          bikeBarCompanion: resolveBikeBarCompanion(bs.bike),
+                          width: 56,
+                          height: 44,
                           borderRadius: BorderRadius.circular(10),
                           placeholderIconSize: 22,
                         ),
@@ -289,9 +293,10 @@ class _BikeListPane extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 2,
+                                alignment: WrapAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     unit.format(bs.totalDistanceMeters),
@@ -431,7 +436,9 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                     children: [
                       BikePhotoView(
                         photoFileName: bike.photoFileName,
-                        width: 112,
+                        bikeBarStyle: resolveBikeBarStyle(bike),
+                        bikeBarCompanion: resolveBikeBarCompanion(bike),
+                        width: 118,
                         height: 82,
                         borderRadius: BorderRadius.circular(14),
                         placeholderIconSize: 34,
@@ -755,39 +762,66 @@ class _ComponentsTab extends ConsumerWidget {
     final dateFmt = DateFormat.yMMMd();
 
     if (components.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: EmptyStateCard(
-          icon: isRetiredTab
-              ? Icons.inventory_2_outlined
-              : Icons.build_circle_outlined,
-          title: isRetiredTab
-              ? 'No retired components'
-              : 'No components tracked on ${bike.name}',
-          subtitle: isRetiredTab
-              ? 'When you swap or retire a worn part, it will appear here with its final historical mileage preserved.'
-              : 'Add chains, tires, cassettes, brake pads, or suspension parts with install dates and descriptions to track mileage automatically.',
-          primaryAction: isRetiredTab
-              ? null
-              : FilledButton.icon(
-                  onPressed: () => showComponentEditorDialog(
-                    context,
-                    ref,
-                    bikeId: bike.id,
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (!isRetiredTab) ...[
+            InteractiveBikeDiagramCard(
+              style: resolveBikeBarStyle(bike),
+              companion: resolveBikeBarCompanion(bike),
+              components: const [],
+              unit: unit,
+              onSelectComponent: (_) {},
+            ),
+            const SizedBox(height: 16),
+          ],
+          EmptyStateCard(
+            icon: isRetiredTab
+                ? Icons.inventory_2_outlined
+                : Icons.build_circle_outlined,
+            title: isRetiredTab
+                ? 'No retired components'
+                : 'No components tracked on ${bike.name}',
+            subtitle: isRetiredTab
+                ? 'When you swap or retire a worn part, it will appear here with its final historical mileage preserved.'
+                : 'Add chains, tires, cassettes, brake pads, or suspension parts with install dates and descriptions to track mileage automatically.',
+            primaryAction: isRetiredTab
+                ? null
+                : FilledButton.icon(
+                    onPressed: () => showComponentEditorDialog(
+                      context,
+                      ref,
+                      bikeId: bike.id,
+                    ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add First Component'),
                   ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add First Component'),
-                ),
-        ),
+          ),
+        ],
       );
     }
 
+    final showDiagram = !isRetiredTab;
     return ListView.separated(
       padding: const EdgeInsets.all(20),
-      itemCount: components.length,
+      itemCount: components.length + (showDiagram ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final stats = components[index];
+        if (showDiagram && index == 0) {
+          return InteractiveBikeDiagramCard(
+            style: resolveBikeBarStyle(bike),
+            companion: resolveBikeBarCompanion(bike),
+            components: components,
+            unit: unit,
+            onSelectComponent: (selected) => showComponentDetailDialog(
+              context,
+              ref,
+              componentId: selected.component.id,
+              bikeName: bike.name,
+            ),
+          );
+        }
+        final stats = components[showDiagram ? index - 1 : index];
         final comp = stats.component;
 
         return Card(

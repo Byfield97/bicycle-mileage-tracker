@@ -149,6 +149,8 @@ class TrackerRepository {
     double initialDistanceMeters = 0.0,
     String notes = '',
     String? photoFileName,
+    String? iconStyle,
+    String? iconCompanion,
   }) {
     final normalizedGear =
         (stravaGearName != null && stravaGearName.trim().isNotEmpty)
@@ -178,6 +180,8 @@ class TrackerRepository {
             initialDistanceMeters: Value(initialDistanceMeters),
             notes: Value(notes.trim()),
             photoFileName: Value(photoFileName),
+            iconStyle: Value(iconStyle),
+            iconCompanion: Value(iconCompanion),
             createdAt: Value(now),
             updatedAt: Value(now),
           ),

@@ -20,6 +20,8 @@ class SyncBikeRecord {
     required this.initialDistanceMeters,
     required this.notes,
     required this.photoFileName,
+    this.iconStyle,
+    this.iconCompanion,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -37,6 +39,8 @@ class SyncBikeRecord {
   final double initialDistanceMeters;
   final String notes;
   final String? photoFileName;
+  final String? iconStyle;
+  final String? iconCompanion;
   final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -54,6 +58,8 @@ class SyncBikeRecord {
         'initialDistanceMeters': initialDistanceMeters,
         'notes': notes,
         'photoFileName': photoFileName,
+        'iconStyle': iconStyle,
+        'iconCompanion': iconCompanion,
         'isArchived': isArchived,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -73,6 +79,8 @@ class SyncBikeRecord {
             ((m['initialDistanceMeters'] as num?) ?? 0).toDouble(),
         notes: (m['notes'] as String?) ?? '',
         photoFileName: m['photoFileName'] as String?,
+        iconStyle: m['iconStyle'] as String?,
+        iconCompanion: m['iconCompanion'] as String?,
         isArchived: (m['isArchived'] as bool?) ?? false,
         createdAt: DateTime.parse(m['createdAt'] as String).toUtc(),
         updatedAt: DateTime.parse(m['updatedAt'] as String).toUtc(),
@@ -364,6 +372,8 @@ class SyncMergeService {
           initialDistanceMeters: b.initialDistanceMeters,
           notes: b.notes,
           photoFileName: b.photoFileName,
+          iconStyle: b.iconStyle,
+          iconCompanion: b.iconCompanion,
           isArchived: b.isArchived,
           createdAt: b.createdAt.toUtc(),
           updatedAt: b.updatedAt.toUtc(),
@@ -572,6 +582,8 @@ class SyncMergeService {
           initialDistanceMeters: Value(b.initialDistanceMeters),
           notes: Value(b.notes),
           photoFileName: Value(b.photoFileName),
+          iconStyle: Value(b.iconStyle),
+          iconCompanion: Value(b.iconCompanion),
           isArchived: Value(b.isArchived),
           createdAt: Value(b.createdAt.toLocal()),
           updatedAt: Value(b.updatedAt.toUtc()),

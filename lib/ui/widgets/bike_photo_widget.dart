@@ -3,15 +3,19 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/models/bike_bar_style.dart';
 import '../../state/providers.dart';
+import '../theme/app_theme.dart';
+import 'bike_bar_icons.dart';
 
 /// Displays a bicycle's uploaded photo from [BikePhotoStorage], falling back
-/// cleanly to a styled icon placeholder if no photo is set or the file has not
-/// synced yet.
+/// cleanly to the bicycle's BikeBar vector icon if no photo is set.
 class BikePhotoView extends ConsumerWidget {
   const BikePhotoView({
     super.key,
     required this.photoFileName,
+    this.bikeBarStyle = BikeBarStyle.classic,
+    this.bikeBarCompanion = BikeBarCompanion.none,
     this.width,
     this.height,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
@@ -21,6 +25,8 @@ class BikePhotoView extends ConsumerWidget {
   });
 
   final String? photoFileName;
+  final BikeBarStyle bikeBarStyle;
+  final BikeBarCompanion bikeBarCompanion;
   final double? width;
   final double? height;
   final BorderRadius borderRadius;
@@ -32,8 +38,12 @@ class BikePhotoView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final storage = ref.watch(bikePhotoStorageProvider);
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Widget buildPlaceholder() {
+      final iconW = (width ?? (placeholderIconSize * 2.2)) * 0.78;
+      final iconH = (height ?? (placeholderIconSize * 1.4)) * 0.68;
+
       return Container(
         width: width,
         height: height,
@@ -42,17 +52,22 @@ class BikePhotoView extends ConsumerWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              scheme.primaryContainer.withValues(alpha: 0.65),
-              scheme.surfaceContainerHighest.withValues(alpha: 0.85),
-            ],
+            colors: isDark
+                ? const [Color(0xFF0C2A2E), Color(0xFF101C24)]
+                : [
+                    scheme.primaryContainer.withValues(alpha: 0.75),
+                    scheme.surfaceContainerHighest.withValues(alpha: 0.9),
+                  ],
           ),
         ),
         child: Center(
-          child: Icon(
-            Icons.pedal_bike_rounded,
-            size: placeholderIconSize,
-            color: scheme.primary.withValues(alpha: 0.75),
+          child: BikeBarIcon(
+            style: bikeBarStyle,
+            companion: bikeBarCompanion,
+            color: isDark ? const Color(0xFFE6FFFA) : scheme.onPrimaryContainer,
+            accentColor: AppTheme.stravaOrange,
+            width: iconW,
+            height: iconH,
           ),
         ),
       );

@@ -155,6 +155,28 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _iconStyleMeta = const VerificationMeta(
+    'iconStyle',
+  );
+  @override
+  late final GeneratedColumn<String> iconStyle = GeneratedColumn<String>(
+    'icon_style',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _iconCompanionMeta = const VerificationMeta(
+    'iconCompanion',
+  );
+  @override
+  late final GeneratedColumn<String> iconCompanion = GeneratedColumn<String>(
+    'icon_companion',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -209,6 +231,8 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
     initialDistanceMeters,
     notes,
     photoFileName,
+    iconStyle,
+    iconCompanion,
     isArchived,
     createdAt,
     updatedAt,
@@ -314,6 +338,21 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
         ),
       );
     }
+    if (data.containsKey('icon_style')) {
+      context.handle(
+        _iconStyleMeta,
+        iconStyle.isAcceptableOrUnknown(data['icon_style']!, _iconStyleMeta),
+      );
+    }
+    if (data.containsKey('icon_companion')) {
+      context.handle(
+        _iconCompanionMeta,
+        iconCompanion.isAcceptableOrUnknown(
+          data['icon_companion']!,
+          _iconCompanionMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
         _isArchivedMeta,
@@ -393,6 +432,14 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
         DriftSqlType.string,
         data['${effectivePrefix}photo_file_name'],
       ),
+      iconStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_style'],
+      ),
+      iconCompanion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_companion'],
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -428,6 +475,8 @@ class Bike extends DataClass implements Insertable<Bike> {
   final double initialDistanceMeters;
   final String notes;
   final String? photoFileName;
+  final String? iconStyle;
+  final String? iconCompanion;
   final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -445,6 +494,8 @@ class Bike extends DataClass implements Insertable<Bike> {
     required this.initialDistanceMeters,
     required this.notes,
     this.photoFileName,
+    this.iconStyle,
+    this.iconCompanion,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -470,6 +521,12 @@ class Bike extends DataClass implements Insertable<Bike> {
     map['notes'] = Variable<String>(notes);
     if (!nullToAbsent || photoFileName != null) {
       map['photo_file_name'] = Variable<String>(photoFileName);
+    }
+    if (!nullToAbsent || iconStyle != null) {
+      map['icon_style'] = Variable<String>(iconStyle);
+    }
+    if (!nullToAbsent || iconCompanion != null) {
+      map['icon_companion'] = Variable<String>(iconCompanion);
     }
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -498,6 +555,12 @@ class Bike extends DataClass implements Insertable<Bike> {
       photoFileName: photoFileName == null && nullToAbsent
           ? const Value.absent()
           : Value(photoFileName),
+      iconStyle: iconStyle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconStyle),
+      iconCompanion: iconCompanion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconCompanion),
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -525,6 +588,8 @@ class Bike extends DataClass implements Insertable<Bike> {
       ),
       notes: serializer.fromJson<String>(json['notes']),
       photoFileName: serializer.fromJson<String?>(json['photoFileName']),
+      iconStyle: serializer.fromJson<String?>(json['iconStyle']),
+      iconCompanion: serializer.fromJson<String?>(json['iconCompanion']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -547,6 +612,8 @@ class Bike extends DataClass implements Insertable<Bike> {
       'initialDistanceMeters': serializer.toJson<double>(initialDistanceMeters),
       'notes': serializer.toJson<String>(notes),
       'photoFileName': serializer.toJson<String?>(photoFileName),
+      'iconStyle': serializer.toJson<String?>(iconStyle),
+      'iconCompanion': serializer.toJson<String?>(iconCompanion),
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -567,6 +634,8 @@ class Bike extends DataClass implements Insertable<Bike> {
     double? initialDistanceMeters,
     String? notes,
     Value<String?> photoFileName = const Value.absent(),
+    Value<String?> iconStyle = const Value.absent(),
+    Value<String?> iconCompanion = const Value.absent(),
     bool? isArchived,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -588,6 +657,10 @@ class Bike extends DataClass implements Insertable<Bike> {
     photoFileName: photoFileName.present
         ? photoFileName.value
         : this.photoFileName,
+    iconStyle: iconStyle.present ? iconStyle.value : this.iconStyle,
+    iconCompanion: iconCompanion.present
+        ? iconCompanion.value
+        : this.iconCompanion,
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -617,6 +690,10 @@ class Bike extends DataClass implements Insertable<Bike> {
       photoFileName: data.photoFileName.present
           ? data.photoFileName.value
           : this.photoFileName,
+      iconStyle: data.iconStyle.present ? data.iconStyle.value : this.iconStyle,
+      iconCompanion: data.iconCompanion.present
+          ? data.iconCompanion.value
+          : this.iconCompanion,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -641,6 +718,8 @@ class Bike extends DataClass implements Insertable<Bike> {
           ..write('initialDistanceMeters: $initialDistanceMeters, ')
           ..write('notes: $notes, ')
           ..write('photoFileName: $photoFileName, ')
+          ..write('iconStyle: $iconStyle, ')
+          ..write('iconCompanion: $iconCompanion, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -663,6 +742,8 @@ class Bike extends DataClass implements Insertable<Bike> {
     initialDistanceMeters,
     notes,
     photoFileName,
+    iconStyle,
+    iconCompanion,
     isArchived,
     createdAt,
     updatedAt,
@@ -684,6 +765,8 @@ class Bike extends DataClass implements Insertable<Bike> {
           other.initialDistanceMeters == this.initialDistanceMeters &&
           other.notes == this.notes &&
           other.photoFileName == this.photoFileName &&
+          other.iconStyle == this.iconStyle &&
+          other.iconCompanion == this.iconCompanion &&
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -703,6 +786,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
   final Value<double> initialDistanceMeters;
   final Value<String> notes;
   final Value<String?> photoFileName;
+  final Value<String?> iconStyle;
+  final Value<String?> iconCompanion;
   final Value<bool> isArchived;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -720,6 +805,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     this.initialDistanceMeters = const Value.absent(),
     this.notes = const Value.absent(),
     this.photoFileName = const Value.absent(),
+    this.iconStyle = const Value.absent(),
+    this.iconCompanion = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -738,6 +825,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     this.initialDistanceMeters = const Value.absent(),
     this.notes = const Value.absent(),
     this.photoFileName = const Value.absent(),
+    this.iconStyle = const Value.absent(),
+    this.iconCompanion = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -756,6 +845,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     Expression<double>? initialDistanceMeters,
     Expression<String>? notes,
     Expression<String>? photoFileName,
+    Expression<String>? iconStyle,
+    Expression<String>? iconCompanion,
     Expression<bool>? isArchived,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -775,6 +866,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
         'initial_distance_meters': initialDistanceMeters,
       if (notes != null) 'notes': notes,
       if (photoFileName != null) 'photo_file_name': photoFileName,
+      if (iconStyle != null) 'icon_style': iconStyle,
+      if (iconCompanion != null) 'icon_companion': iconCompanion,
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -795,6 +888,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     Value<double>? initialDistanceMeters,
     Value<String>? notes,
     Value<String?>? photoFileName,
+    Value<String?>? iconStyle,
+    Value<String?>? iconCompanion,
     Value<bool>? isArchived,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -814,6 +909,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
           initialDistanceMeters ?? this.initialDistanceMeters,
       notes: notes ?? this.notes,
       photoFileName: photoFileName ?? this.photoFileName,
+      iconStyle: iconStyle ?? this.iconStyle,
+      iconCompanion: iconCompanion ?? this.iconCompanion,
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -864,6 +961,12 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     if (photoFileName.present) {
       map['photo_file_name'] = Variable<String>(photoFileName.value);
     }
+    if (iconStyle.present) {
+      map['icon_style'] = Variable<String>(iconStyle.value);
+    }
+    if (iconCompanion.present) {
+      map['icon_companion'] = Variable<String>(iconCompanion.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -892,6 +995,8 @@ class BikesCompanion extends UpdateCompanion<Bike> {
           ..write('initialDistanceMeters: $initialDistanceMeters, ')
           ..write('notes: $notes, ')
           ..write('photoFileName: $photoFileName, ')
+          ..write('iconStyle: $iconStyle, ')
+          ..write('iconCompanion: $iconCompanion, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3180,6 +3285,8 @@ typedef $$BikesTableCreateCompanionBuilder = BikesCompanion Function({
   Value<double> initialDistanceMeters,
   Value<String> notes,
   Value<String?> photoFileName,
+  Value<String?> iconStyle,
+  Value<String?> iconCompanion,
   Value<bool> isArchived,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -3198,6 +3305,8 @@ typedef $$BikesTableUpdateCompanionBuilder = BikesCompanion Function({
   Value<double> initialDistanceMeters,
   Value<String> notes,
   Value<String?> photoFileName,
+  Value<String?> iconStyle,
+  Value<String?> iconCompanion,
   Value<bool> isArchived,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -3315,6 +3424,16 @@ class $$BikesTableFilterComposer extends Composer<_$AppDatabase, $BikesTable> {
 
   ColumnFilters<String> get photoFileName => $composableBuilder(
     column: $table.photoFileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconStyle => $composableBuilder(
+    column: $table.iconStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconCompanion => $composableBuilder(
+    column: $table.iconCompanion,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3458,6 +3577,16 @@ class $$BikesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get iconStyle => $composableBuilder(
+    column: $table.iconStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconCompanion => $composableBuilder(
+    column: $table.iconCompanion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -3529,6 +3658,14 @@ class $$BikesTableAnnotationComposer
 
   GeneratedColumn<String> get photoFileName => $composableBuilder(
     column: $table.photoFileName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get iconStyle =>
+      $composableBuilder(column: $table.iconStyle, builder: (column) => column);
+
+  GeneratedColumn<String> get iconCompanion => $composableBuilder(
+    column: $table.iconCompanion,
     builder: (column) => column,
   );
 
@@ -3635,6 +3772,8 @@ class $$BikesTableTableManager
                 Value<double> initialDistanceMeters = const Value.absent(),
                 Value<String> notes = const Value.absent(),
                 Value<String?> photoFileName = const Value.absent(),
+                Value<String?> iconStyle = const Value.absent(),
+                Value<String?> iconCompanion = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3652,6 +3791,8 @@ class $$BikesTableTableManager
                 initialDistanceMeters: initialDistanceMeters,
                 notes: notes,
                 photoFileName: photoFileName,
+                iconStyle: iconStyle,
+                iconCompanion: iconCompanion,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -3671,6 +3812,8 @@ class $$BikesTableTableManager
                 Value<double> initialDistanceMeters = const Value.absent(),
                 Value<String> notes = const Value.absent(),
                 Value<String?> photoFileName = const Value.absent(),
+                Value<String?> iconStyle = const Value.absent(),
+                Value<String?> iconCompanion = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3688,6 +3831,8 @@ class $$BikesTableTableManager
                 initialDistanceMeters: initialDistanceMeters,
                 notes: notes,
                 photoFileName: photoFileName,
+                iconStyle: iconStyle,
+                iconCompanion: iconCompanion,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
