@@ -1,44 +1,85 @@
-# Bicycle Mileage Tracker
+<p align="center">
+  <img src="assets/images/app_logo.png" width="112" height="112" alt="Bicycle Mileage Tracker Logo" />
+</p>
 
-A native **Flutter** desktop application for **macOS** (with **iOS** and **Android** targets already configured) to track bicycle mileage, component mileage, installation dates, service histories, bike photos, and maintenance wear intervals—with guided **Strava `.csv` import**, **iCloud Sync**, and **Google Drive Sync & Backups**.
+<h1 align="center">Bicycle Mileage Tracker</h1>
+
+<p align="center">
+  A native <strong>macOS</strong> desktop application (architected for <strong>iOS &amp; Android</strong>) built with Flutter and local SQLite to track bicycle mileage, component wear, service logs, annual &amp; lifetime stats, Strava <code>.csv</code> imports, iCloud sync, and Google Drive backups.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest">
+    <strong>⬇ Download Latest macOS Release (v1.0.0)</strong>
+  </a>
+</p>
+
+---
+
+## Screenshots
+
+### Garage Overview — Lifetime Odometer & Annual Mileage Chart
+![Garage Overview and Annual Mileage Chart](docs/screenshots/01_dashboard.png)
+
+### Workshop Maintenance Queue & Custom Bicycle CAD Blueprints
+![Workshop Maintenance Queue and Quiver Blueprints](docs/screenshots/02_quiver_and_alerts.png)
+
+### Bicycles & Component Wear Tracking
+![Bicycles and Components Detail](docs/screenshots/03_bicycles_components.png)
+
+### Rides Log & Cyclocomputer Telemetry
+![Rides Log and Telemetry Strip](docs/screenshots/04_rides_log.png)
+
+### Strava CSV Import Wizard
+![Strava CSV Import Wizard](docs/screenshots/05_strava_import.png)
+
+---
 
 ## Features
 
-- **Strava CSV Import Wizard**: Drag-and-drop or browse for Strava's `activities.csv` bulk export. Automatically filters cycling activities, resolves Strava's duplicate `Distance` columns (km vs meters), maps `Activity Gear` to existing or newly created bicycles, and skips already-imported rides on future re-imports.
-- **Bicycles, Photos & Components**: Upload bike photos (shown across Dashboard cards, Garage list, and clickable full-size Detail previews), track starting/baseline mileage, and manage active and retired components with descriptions, install dates, and service intervals.
-- **Service History & Wear Alerts**: Log service events per component (tracking both lifetime mileage and miles since last service), get visual `Due Soon` (≥80%) and `Overdue` (≥100%) alerts, and use **Retire & Swap** to replace worn parts without double-counting historical mileage.
-- **iCloud Sync (macOS & Future iOS)**: Deterministic bidirectional merge sync (`syncId` + `updatedAt` + deletion tombstones + bike photos). Works immediately on macOS via a persisted iCloud Drive folder bookmark in **Settings → iCloud Sync**, and automatically switches to Apple's native iCloud Ubiquity Container (`FileManager` + `NSFileCoordinator`) once signed with an Apple Developer Team in Xcode.
-- **Google Drive Sync & Cloud Backups (Cross-Platform)**: Bidirectional merge sync + timestamped cloud snapshots stored in Google Drive's private `appDataFolder` via OAuth 2.0 (ideal for syncing across macOS, iOS, and Android).
-- **Miles / Kilometers & Local JSON Backups**: Defaults to **Miles (`mi`)** with instant switching to **Kilometers (`km`)** (stored canonically in meters in local SQLite).
+- **Strava `.csv` Import Wizard:** Drag-and-drop or browse for Strava's `activities.csv` bulk export. Automatically filters cycling activities, resolves Strava's duplicate `Distance` columns (km vs meters), maps `Activity Gear` to existing or newly created bicycles, and deduplicates re-imports by `Activity ID`.
+- **Annual & Overall Lifetime Mileage:** Interactive fleet-wide and per-bicycle year-by-year bar charts highlighting your peak season, climbing elevation (`↑`), average ride distance, and pre-logged baseline mileage.
+- **Bicycles, Photos & Detailed Specs:** Separate **Year** (`1950–present`), **Brand**, **Model**, **Serial Number (S/N)**, and **Type** (including **Road**, **Gravel**, **Mountain**, **Cargo Bike**, **E-Cargo Bike**, **E-Bike**, **Commuter**, and more). Upload bike photos or enjoy custom-drawn bicycle CAD frame blueprints.
+- **Component Wear & Workshop Maintenance:** Track total lifetime mileage and miles since last service per component with machined **Chainring Wear Gauges**, service histories, `Due Soon` (≥80%) and `Overdue` (≥100%) alerts, and atomic **Retire & Swap** replacement workflows.
+- **iCloud Sync (macOS & Future iOS):** Deterministic bidirectional merge sync (`syncId` + `updatedAt` + deletion tombstones + bike photos). Works immediately on macOS via a persisted iCloud Drive folder bookmark in **Settings → iCloud Sync**, and upgrades automatically to Apple's native iCloud Ubiquity Container (`FileManager` + `NSFileCoordinator`) when signed with an Apple Developer Team.
+- **Google Drive Sync & Cloud Backups:** Cross-platform bidirectional sync and timestamped cloud snapshots stored in Google Drive's private `appDataFolder` via OAuth 2.0.
+- **Units, Local Backups & Reset:** Defaults to **Miles (`mi` / `ft`)** with instant switching to **Kilometers (`km` / `m`)**, local JSON export/restore, and a confirmation-gated **Delete All User Data** option in Settings.
 
-## Running on macOS
+---
+
+## Installing the macOS App (v1.0.0)
+
+1. Download **`Bicycle-Mileage-Tracker-v1.0.0-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
+2. Unzip and drag **`Bicycle Mileage Tracker.app`** into your `/Applications` folder.
+3. Since this open-source build is not notarized with a paid Apple Developer certificate, on first launch right-click **`Bicycle Mileage Tracker.app` → Open** (or allow it in **System Settings → Privacy & Security**).
+
+---
+
+## Building from Source
+
+Requires **Flutter 3.50+**, **CocoaPods**, and **Xcode** on macOS.
 
 ```bash
-cd "/Users/byfield97/Documents/Bicycle Mileage Tracker"
+git clone https://github.com/Byfield97/bicycle-mileage-tracker.git
+cd bicycle-mileage-tracker
+flutter pub get
+dart run build_runner build
+
+# Run in debug mode
 flutter run -d macos
+
+# Or build standalone Release .app into dist/Bicycle Mileage Tracker.app
+./build_macos_app.sh
 ```
 
-Or build a standalone macOS `.app` bundle:
-
-```bash
-flutter build macos --release
-open build/macos/Build/Products/Release/bicycle_mileage_tracker.app
-```
-
-### Enabling Native Apple iCloud Container (macOS + iOS)
-To sync directly via Apple's native Ubiquity Container between signed macOS and iOS builds:
-1. Open `macos/Runner.xcworkspace` (and `ios/Runner.xcworkspace`) in Xcode.
-2. Under **Signing & Capabilities**, select your Apple Developer Team and click **+ Capability → iCloud**, enabling **iCloud Documents** with a shared container ID (e.g., `iCloud.com.bicycletracker.bicycleMileageTracker`).
-3. Both macOS and iOS Swift bridges (`com.bicycletracker/icloud`) automatically detect and use the container!
-
-### Enabling Google Drive Sync & Backups
-1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Drive API**.
-2. Create an **OAuth 2.0 Client ID** with application type **Desktop app** (and add your Google email as a Test User on the OAuth consent screen).
-3. In the app, open **Settings → Google Drive Sync & Backups → Configure Google OAuth**, paste your Client ID & Secret, and click **Sign in with Google**.
-
-## Testing
+### Running Tests
 
 ```bash
 flutter analyze
 flutter test
 ```
+
+### Optional Cloud Sync Setup
+
+- **Native Apple iCloud Container (macOS + iOS):** Open `macos/Runner.xcworkspace` (and `ios/Runner.xcworkspace`) in Xcode, select your Apple Developer Team under **Signing & Capabilities**, and add **+ Capability → iCloud (iCloud Documents)** with a shared container ID. The native Swift bridge (`com.bicycletracker/icloud`) detects and uses it automatically.
+- **Google Drive Sync & Backups:** Enable **Google Drive API** in [Google Cloud Console](https://console.cloud.google.com/), create an **OAuth 2.0 Desktop app** Client ID, add your account as a Test User, and enter the Client ID & Secret in **Settings → Google Drive Sync & Backups**.
