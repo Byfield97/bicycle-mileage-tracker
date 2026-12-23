@@ -5,12 +5,12 @@
 <h1 align="center">Bicycle Mileage Tracker</h1>
 
 <p align="center">
-  A native <strong>macOS</strong> desktop application (architected for <strong>iOS &amp; Android</strong>) built with Flutter and local SQLite to track bicycle mileage, component wear, service logs, annual &amp; lifetime stats, Strava <code>.csv</code> imports, iCloud sync, and Google Drive backups.
+  A native <strong>macOS</strong> desktop application (architected for <strong>iOS &amp; Android</strong>) built with Flutter and local SQLite to track bicycle mileage, component wear, service logs, annual &amp; lifetime stats, BikeBar vector diagrams, Strava <code>.csv</code> imports, iCloud sync, and Google Drive backups.
 </p>
 
 <p align="center">
   <a href="https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest">
-    <strong>⬇ Download Latest macOS Release (v1.0.0)</strong>
+    <strong>⬇ Download Latest macOS Release (v1.1.0)</strong>
   </a>
 </p>
 
@@ -21,11 +21,11 @@
 ### Garage Overview — Lifetime Odometer & Annual Mileage Chart
 ![Garage Overview and Annual Mileage Chart](docs/screenshots/01_dashboard.png)
 
-### Workshop Maintenance Queue & Custom Bicycle CAD Blueprints
-![Workshop Maintenance Queue and Quiver Blueprints](docs/screenshots/02_quiver_and_alerts.png)
+### Workshop Maintenance Queue & BikeBar Vector Quiver Cards
+![Workshop Maintenance Queue and BikeBar Quiver Cards](docs/screenshots/02_quiver_and_alerts.png)
 
-### Bicycles & Component Wear Tracking
-![Bicycles and Components Detail](docs/screenshots/03_bicycles_components.png)
+### Bicycles, Interactive Workshop Diagram & Component Wear Tracking
+![Bicycles, Interactive BikeBar Workshop Diagram, and Components](docs/screenshots/03_bicycles_components.png)
 
 ### Rides Log & Cyclocomputer Telemetry
 ![Rides Log and Telemetry Strip](docs/screenshots/04_rides_log.png)
@@ -37,9 +37,10 @@
 
 ## Features
 
+- **BikeBar Icons, Cargo Companions & Interactive Workshop Diagrams:** All 6 vector bicycle styles ported 1:1 from [Mac-Bike-Bar](https://github.com/Byfield97/Mac-Bike-Bar) (**Classic**, **Road Bike**, **MTB**, **Long-Tail Cargo**, **Tarran T1 Pro**, and **Univega Gran Turismo**) plus 7 **Cargo & Companions** (**None**, **Dog**, **Cat**, **Dog & Cat**, **Kid**, **Groceries**, **Cargo Boxes**). Pick a style per bicycle and click live color-coded wear pins directly on each bike's interactive workshop diagram to inspect or service components.
 - **Strava `.csv` Import Wizard:** Drag-and-drop or browse for Strava's `activities.csv` bulk export. Automatically filters cycling activities, resolves Strava's duplicate `Distance` columns (km vs meters), maps `Activity Gear` to existing or newly created bicycles, and deduplicates re-imports by `Activity ID`.
 - **Annual & Overall Lifetime Mileage:** Interactive fleet-wide and per-bicycle year-by-year bar charts highlighting your peak season, climbing elevation (`↑`), average ride distance, and pre-logged baseline mileage.
-- **Bicycles, Photos & Detailed Specs:** Separate **Year** (`1950–present`), **Brand**, **Model**, **Serial Number (S/N)**, and **Type** (including **Road**, **Gravel**, **Mountain**, **Cargo Bike**, **E-Cargo Bike**, **E-Bike**, **Commuter**, and more). Upload bike photos or enjoy custom-drawn bicycle CAD frame blueprints.
+- **Bicycles, Photos & Detailed Specs:** Separate **Year** (`1950–present`), **Brand**, **Model**, **Serial Number (S/N)**, and **Type** (including **Road**, **Gravel**, **Mountain**, **Cargo Bike**, **E-Cargo Bike**, **E-Bike**, **Touring**, **Commuter**, and more), sorted automatically by mileage ridden.
 - **Component Wear & Workshop Maintenance:** Track total lifetime mileage and miles since last service per component with machined **Chainring Wear Gauges**, service histories, `Due Soon` (≥80%) and `Overdue` (≥100%) alerts, and atomic **Retire & Swap** replacement workflows.
 - **iCloud Sync (macOS & Future iOS):** Deterministic bidirectional merge sync (`syncId` + `updatedAt` + deletion tombstones + bike photos). Works immediately on macOS via a persisted iCloud Drive folder bookmark in **Settings → iCloud Sync**, and upgrades automatically to Apple's native iCloud Ubiquity Container (`FileManager` + `NSFileCoordinator`) when signed with an Apple Developer Team.
 - **Google Drive Sync & Cloud Backups:** Cross-platform bidirectional sync and timestamped cloud snapshots stored in Google Drive's private `appDataFolder` via OAuth 2.0.
@@ -47,11 +48,11 @@
 
 ---
 
-## Installing the macOS App (v1.0.0)
+## Installing the macOS App (v1.1.0)
 
-1. Download **`Bicycle-Mileage-Tracker-v1.0.0-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
+1. Download **`Bicycle-Mileage-Tracker-v1.1.0-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
 2. Unzip and drag **`Bicycle Mileage Tracker.app`** into your `/Applications` folder.
-3. Since this open-source build is not notarized with a paid Apple Developer certificate, on first launch right-click **`Bicycle Mileage Tracker.app` → Open** (or allow it in **System Settings → Privacy & Security**).
+3. Since this build is not notarized with a paid Apple Developer certificate, on first launch right-click **`Bicycle Mileage Tracker.app` → Open** (or allow it in **System Settings → Privacy & Security**).
 
 ---
 
