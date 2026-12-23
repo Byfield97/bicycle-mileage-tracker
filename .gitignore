@@ -35,6 +35,11 @@ migrate_working_dir/
 /coverage/
 *.sqlite
 *.db
+*.csv
+!sample_data/sample_strava_activities.csv
+*backup*.json
+bicycle_mileage_sync.json
+gdrive_credentials.json
 
 # Symbolication related
 app.*.symbols
