@@ -1,14 +1,15 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/storage/bike_photo_picker.dart';
 import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/component_categories.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
 import 'bike_bar_icons.dart';
 import 'bike_photo_widget.dart';
@@ -18,16 +19,25 @@ Future<int?> showBikeEditorDialog(
   WidgetRef ref, {
   Bike? existingBike,
 }) {
-  return showDialog<int>(
+  return AdaptiveLayout.showModal<int>(
     context: context,
-    builder: (context) => _BikeEditorDialog(existingBike: existingBike),
+    desktopMaxWidth: 600,
+    desktopMaxHeight: 820,
+    builder: (ctx, isCompact) => _BikeEditorDialog(
+      existingBike: existingBike,
+      isCompact: isCompact,
+    ),
   );
 }
 
 class _BikeEditorDialog extends ConsumerStatefulWidget {
-  const _BikeEditorDialog({this.existingBike});
+  const _BikeEditorDialog({
+    this.existingBike,
+    required this.isCompact,
+  });
 
   final Bike? existingBike;
+  final bool isCompact;
 
   @override
   ConsumerState<_BikeEditorDialog> createState() => _BikeEditorDialogState();
@@ -132,14 +142,10 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
   }
 
   Future<void> _pickPhoto() async {
-    const imageGroup = XTypeGroup(
-      label: 'Images',
-      extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic'],
-    );
-    final file = await openFile(acceptedTypeGroups: [imageGroup]);
-    if (file == null) return;
+    final path = await BikePhotoPicker.pickPhotoPath(context);
+    if (path == null) return;
     setState(() {
-      _pickedPhotoLocalPath = file.path;
+      _pickedPhotoLocalPath = path;
       _removePhoto = false;
     });
   }
@@ -176,6 +182,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
           : BikeBarCompanion.none.storageKey;
 
       final existing = widget.existingBike;
+      AppHaptics.medium();
       if (existing == null) {
         final newId = await repo.addBike(
           name: _nameController.text,
@@ -224,119 +231,128 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
     final unit = ref.watch(distanceUnitProvider);
     final scheme = Theme.of(context).colorScheme;
     final isEdit = widget.existingBike != null;
+    final compact = widget.isCompact;
     final hasVisiblePhoto = _pickedPhotoLocalPath != null ||
         (!_removePhoto &&
             _existingPhotoFileName != null &&
             _existingPhotoFileName!.isNotEmpty);
 
-    return AlertDialog(
-      title: Text(isEdit ? 'Edit Bicycle' : 'Add Bicycle'),
-      content: SizedBox(
-        width: 580,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AdaptiveModalScaffold(
+      title: isEdit ? 'Edit Bicycle' : 'Add Bicycle',
+      isCompact: compact,
+      primaryLabel: isEdit ? 'Save' : 'Add',
+      primaryEnabled: !_saving,
+      onPrimary: _save,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Bike Photo Upload Section
+            Row(
               children: [
-                // Bike Photo Upload Section
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 118,
-                      height: 80,
-                      child: _pickedPhotoLocalPath != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.file(
-                                File(_pickedPhotoLocalPath!),
-                                fit: BoxFit.cover,
-                              ),
-                            )
-                          : BikePhotoView(
-                              photoFileName:
-                                  _removePhoto ? null : _existingPhotoFileName,
-                              bikeBarStyle: _iconStyle,
-                              bikeBarCompanion: _iconCompanion,
-                              width: 118,
-                              height: 80,
-                            ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                SizedBox(
+                  width: compact ? 98 : 118,
+                  height: compact ? 70 : 80,
+                  child: _pickedPhotoLocalPath != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            File(_pickedPhotoLocalPath!),
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : BikePhotoView(
+                          photoFileName:
+                              _removePhoto ? null : _existingPhotoFileName,
+                          bikeBarStyle: _iconStyle,
+                          bikeBarCompanion: _iconCompanion,
+                          width: compact ? 98 : 118,
+                          height: compact ? 70 : 80,
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bicycle Photo',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Text(
-                            'Bicycle Photo',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                          OutlinedButton.icon(
+                            onPressed: _pickPhoto,
+                            icon: const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              hasVisiblePhoto ? 'Change Photo' : 'Add Photo',
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _pickPhoto,
-                                icon: const Icon(
-                                  Icons.photo_camera_outlined,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  hasVisiblePhoto
-                                      ? 'Change Photo'
-                                      : 'Upload Photo',
-                                ),
-                              ),
-                              if (hasVisiblePhoto)
-                                TextButton(
-                                  onPressed: () => setState(() {
-                                    _pickedPhotoLocalPath = null;
-                                    _removePhoto = true;
-                                  }),
-                                  child: const Text('Remove'),
-                                ),
-                            ],
-                          ),
+                          if (hasVisiblePhoto)
+                            TextButton(
+                              onPressed: () => setState(() {
+                                _pickedPhotoLocalPath = null;
+                                _removePhoto = true;
+                              }),
+                              child: const Text('Remove'),
+                            ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
+              ],
+            ),
+            const SizedBox(height: 16),
 
-                // BikeBar Icon & Diagram Style Picker
-                Text(
-                  'Icon & Workshop Diagram Style (BikeBar)',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+            // BikeBar Icon & Diagram Style Picker (responsive 2-col on iPhone, 3-col on Mac)
+            Text(
+              'Icon & Workshop Diagram Style (BikeBar)',
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = compact ? 2 : 3;
+                const gap = 8.0;
+                final cardW =
+                    (constraints.maxWidth - gap * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
                   children: BikeBarStyle.values.map((style) {
                     final selected = style == _iconStyle;
                     return InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() {
-                        _iconStyle = style;
-                        _userManuallyPickedIcon = true;
-                        if (!style.supportsCompanion) {
-                          _iconCompanion = BikeBarCompanion.none;
-                        }
-                      }),
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() {
+                          _iconStyle = style;
+                          _userManuallyPickedIcon = true;
+                          if (!style.supportsCompanion) {
+                            _iconCompanion = BikeBarCompanion.none;
+                          }
+                        });
+                      },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 140),
-                        width: 176,
+                        width: cardW,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: 8,
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
@@ -366,8 +382,8 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                               accentColor: selected
                                   ? AppTheme.stravaOrange
                                   : scheme.primary,
-                              width: 82,
-                              height: 36,
+                              width: 76,
+                              height: 34,
                             ),
                             const SizedBox(height: 5),
                             Text(
@@ -388,202 +404,210 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                       ),
                     );
                   }).toList(),
-                ),
-
-                if (_iconStyle.supportsCompanion) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Cargo & Companions',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: BikeBarCompanion.values.map((comp) {
-                      return ChoiceChip(
-                        label: Text(comp.displayName),
-                        selected: _iconCompanion == comp,
-                        onSelected: (_) => setState(() {
-                          _iconCompanion = comp;
-                          _userManuallyPickedIcon = true;
-                        }),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: _nameController,
-                  autofocus: !isEdit,
-                  onChanged: (_) => _maybeAutoUpdateIconStyle(),
-                  decoration: const InputDecoration(
-                    labelText: 'Bicycle Name *',
-                    hintText: 'e.g. Tarmac SL7, Commuter, Cargo Rig',
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Name is required'
-                      : null,
-                ),
-                const SizedBox(height: 14),
-                // Separate Year (dropdown), Brand, and Model
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 116,
-                      child: DropdownButtonFormField<int?>(
-                        initialValue: _modelYear,
-                        isExpanded: true,
-                        menuMaxHeight: 320,
-                        decoration: const InputDecoration(labelText: 'Year'),
-                        items: [
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text(
-                              '—',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          ..._availableYears.map(
-                            (y) => DropdownMenuItem<int?>(
-                              value: y,
-                              child: Text(
-                                '$y',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => _modelYear = v),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _brandController,
-                        onChanged: (_) => _maybeAutoUpdateIconStyle(),
-                        decoration: const InputDecoration(
-                          labelText: 'Brand',
-                          hintText: 'e.g. Univega, Tarran',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _modelController,
-                        onChanged: (_) => _maybeAutoUpdateIconStyle(),
-                        decoration: const InputDecoration(
-                          labelText: 'Model',
-                          hintText: 'e.g. Gran Turismo, T1 Pro',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // Type (with Cargo & E-Cargo) and Serial Number (S/N)
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _bikeType,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Type'),
-                        items: kBikeTypes
-                            .map(
-                              (t) => DropdownMenuItem(
-                                value: t,
-                                child: Text(
-                                  t,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() => _bikeType = v);
-                            _maybeAutoUpdateIconStyle();
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _serialNumberController,
-                        decoration: const InputDecoration(
-                          labelText: 'Serial Number (S/N)',
-                          hintText: 'Frame / bottom bracket S/N',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _initialDistanceController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'Starting Mileage (${unit.shortLabel})',
-                          hintText: '0.0',
-                          helperText: 'Optional pre-Strava baseline',
-                        ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return null;
-                          final n = double.tryParse(v.trim());
-                          if (n == null || n < 0) return 'Enter a valid number';
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _stravaGearController,
-                        decoration: const InputDecoration(
-                          labelText: 'Strava Gear Name',
-                          hintText: 'Exact Activity Gear name',
-                          helperText: 'Auto-matches CSV imports',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes',
-                    hintText: 'Frame size, tire clearance, build details, etc.',
-                  ),
-                ),
-              ],
+                );
+              },
             ),
-          ),
+
+            if (_iconStyle.supportsCompanion) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Cargo & Companions',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: BikeBarCompanion.values.map((comp) {
+                  return ChoiceChip(
+                    label: Text(comp.displayName),
+                    selected: _iconCompanion == comp,
+                    onSelected: (_) {
+                      AppHaptics.selection();
+                      setState(() {
+                        _iconCompanion = comp;
+                        _userManuallyPickedIcon = true;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+            const SizedBox(height: 16),
+
+            TextFormField(
+              controller: _nameController,
+              autofocus: !isEdit && !compact,
+              onChanged: (_) => _maybeAutoUpdateIconStyle(),
+              decoration: const InputDecoration(
+                labelText: 'Bicycle Name *',
+                hintText: 'e.g. Tarmac SL7, Commuter, Cargo Rig',
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Name is required'
+                  : null,
+            ),
+            const SizedBox(height: 14),
+
+            // Year / Type / Brand / Model — stacks cleanly on compact iPhone!
+            if (compact) ...[
+              Row(
+                children: [
+                  SizedBox(
+                    width: 112,
+                    child: _buildYearField(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildTypeField()),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _buildBrandField()),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildModelField()),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildSerialField(),
+              const SizedBox(height: 12),
+              _buildInitialDistanceField(unit),
+              const SizedBox(height: 12),
+              _buildStravaGearField(),
+            ] else ...[
+              Row(
+                children: [
+                  SizedBox(width: 116, child: _buildYearField()),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildBrandField()),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildModelField()),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: _buildTypeField()),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildSerialField()),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: _buildInitialDistanceField(unit)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildStravaGearField()),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _notesController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Notes',
+                hintText: 'Frame size, tire clearance, build details, etc.',
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(isEdit ? 'Save Changes' : 'Add Bicycle'),
-        ),
-      ],
     );
   }
+
+  Widget _buildYearField() => DropdownButtonFormField<int?>(
+        initialValue: _modelYear,
+        isExpanded: true,
+        menuMaxHeight: 320,
+        decoration: const InputDecoration(labelText: 'Year'),
+        items: [
+          const DropdownMenuItem<int?>(
+            value: null,
+            child: Text('—', overflow: TextOverflow.ellipsis),
+          ),
+          ..._availableYears.map(
+            (y) => DropdownMenuItem<int?>(
+              value: y,
+              child: Text('$y', overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ],
+        onChanged: (v) => setState(() => _modelYear = v),
+      );
+
+  Widget _buildBrandField() => TextFormField(
+        controller: _brandController,
+        onChanged: (_) => _maybeAutoUpdateIconStyle(),
+        decoration: const InputDecoration(
+          labelText: 'Brand',
+          hintText: 'e.g. Univega, Tarran',
+        ),
+      );
+
+  Widget _buildModelField() => TextFormField(
+        controller: _modelController,
+        onChanged: (_) => _maybeAutoUpdateIconStyle(),
+        decoration: const InputDecoration(
+          labelText: 'Model',
+          hintText: 'e.g. Gran Turismo, T1 Pro',
+        ),
+      );
+
+  Widget _buildTypeField() => DropdownButtonFormField<String>(
+        initialValue: _bikeType,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Type'),
+        items: kBikeTypes
+            .map(
+              (t) => DropdownMenuItem(
+                value: t,
+                child: Text(t, overflow: TextOverflow.ellipsis),
+              ),
+            )
+            .toList(),
+        onChanged: (v) {
+          if (v != null) {
+            setState(() => _bikeType = v);
+            _maybeAutoUpdateIconStyle();
+          }
+        },
+      );
+
+  Widget _buildSerialField() => TextFormField(
+        controller: _serialNumberController,
+        decoration: const InputDecoration(
+          labelText: 'Serial Number (S/N)',
+          hintText: 'Frame / bottom bracket S/N',
+        ),
+      );
+
+  Widget _buildInitialDistanceField(dynamic unit) => TextFormField(
+        controller: _initialDistanceController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Starting Mileage (${unit.shortLabel})',
+          hintText: '0.0',
+          helperText: 'Optional pre-Strava baseline',
+        ),
+        validator: (v) {
+          if (v == null || v.trim().isEmpty) return null;
+          final n = double.tryParse(v.trim());
+          if (n == null || n < 0) return 'Enter a valid number';
+          return null;
+        },
+      );
+
+  Widget _buildStravaGearField() => TextFormField(
+        controller: _stravaGearController,
+        decoration: const InputDecoration(
+          labelText: 'Strava Gear Name',
+          hintText: 'Exact Activity Gear name',
+          helperText: 'Auto-matches CSV imports',
+        ),
+      );
 }

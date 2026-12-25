@@ -31,6 +31,7 @@ class StravaRideInsert {
     required this.distanceMeters,
     this.movingTimeSeconds,
     this.elevationGainMeters,
+    this.source = 'strava',
     this.notes = '',
   });
 
@@ -42,6 +43,7 @@ class StravaRideInsert {
   final double distanceMeters;
   final int? movingTimeSeconds;
   final double? elevationGainMeters;
+  final String source;
   final String notes;
 }
 
@@ -503,7 +505,7 @@ class TrackerRepository {
                 distanceMeters: ride.distanceMeters,
                 movingTimeSeconds: Value(ride.movingTimeSeconds),
                 elevationGainMeters: Value(ride.elevationGainMeters),
-                source: const Value('strava'),
+                source: Value(ride.source),
                 notes: Value(ride.notes.trim()),
                 updatedAt: Value(now),
               ),

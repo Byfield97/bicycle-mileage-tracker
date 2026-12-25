@@ -4,13 +4,20 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
+import '../../data/import/ride_auto_import_coordinator.dart';
+import '../../data/import/rwgps_api_service.dart';
+import '../../data/import/strava_api_service.dart';
 import '../../data/sync/google_drive_sync_service.dart';
 import '../../data/sync/icloud_sync_service.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/services/json_backup_service.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
+import '../widgets/liquid_glass.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -23,14 +30,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
   bool _icloudSyncing = false;
   bool _gdriveBusy = false;
+  bool _stravaBusy = false;
+  bool _rwgpsBusy = false;
 
   ICloudStatus? _icloudStatus;
   GoogleDriveStatus? _gdriveStatus;
+  StravaApiStatus? _stravaStatus;
+  RwgpsApiStatus? _rwgpsStatus;
   List<GoogleDriveBackupEntry> _gdriveBackups = const [];
   bool _showGdriveConfig = false;
+  bool _showStravaConfig = false;
+  bool _showRwgpsConfig = false;
+  bool _rwgpsUsePasswordSignIn = false;
 
   final _clientIdController = TextEditingController();
   final _clientSecretController = TextEditingController();
+  final _stravaClientIdController = TextEditingController();
+  final _stravaClientSecretController = TextEditingController();
+  final _rwgpsApiKeyController = TextEditingController();
+  final _rwgpsAuthTokenController = TextEditingController();
+  final _rwgpsEmailController = TextEditingController();
+  final _rwgpsPasswordController = TextEditingController();
 
   @override
   void initState() {
@@ -42,6 +62,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void dispose() {
     _clientIdController.dispose();
     _clientSecretController.dispose();
+    _stravaClientIdController.dispose();
+    _stravaClientSecretController.dispose();
+    _rwgpsApiKeyController.dispose();
+    _rwgpsAuthTokenController.dispose();
+    _rwgpsEmailController.dispose();
+    _rwgpsPasswordController.dispose();
     super.dispose();
   }
 
@@ -49,19 +75,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final icloud = ref.read(iCloudSyncServiceProvider);
       final gdrive = ref.read(googleDriveSyncServiceProvider);
+      final strava = ref.read(stravaApiServiceProvider);
+      final rwgps = ref.read(rwgpsApiServiceProvider);
+
       final icloudStatus = await icloud.getStatus();
       final gdriveStatus = await gdrive.getStatus();
       final (clientId, clientSecret) = await gdrive.getOAuthConfig();
+
+      final stravaStatus = await strava.getStatus();
+      final (stravaId, stravaSecret) = await strava.getCredentials();
+
+      final rwgpsStatus = await rwgps.getStatus();
+      final rwgpsApiKey = await rwgps.getApiKey();
 
       if (!mounted) return;
       setState(() {
         _icloudStatus = icloudStatus;
         _gdriveStatus = gdriveStatus;
+        _stravaStatus = stravaStatus;
+        _rwgpsStatus = rwgpsStatus;
         if (_clientIdController.text.isEmpty && clientId.isNotEmpty) {
           _clientIdController.text = clientId;
         }
         if (_clientSecretController.text.isEmpty && clientSecret.isNotEmpty) {
           _clientSecretController.text = clientSecret;
+        }
+        if (_stravaClientIdController.text.isEmpty && stravaId.isNotEmpty) {
+          _stravaClientIdController.text = stravaId;
+        }
+        if (_stravaClientSecretController.text.isEmpty &&
+            stravaSecret.isNotEmpty) {
+          _stravaClientSecretController.text = stravaSecret;
+        }
+        if (_rwgpsApiKeyController.text.isEmpty && rwgpsApiKey.isNotEmpty) {
+          _rwgpsApiKeyController.text = rwgpsApiKey;
         }
       });
 
@@ -87,6 +134,151 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+  }
+
+  String _formatSyncSummary(RideSyncSummary s) {
+    final parts = <String>[
+      '${s.ridesInserted} new ${s.ridesInserted == 1 ? 'ride' : 'rides'}',
+    ];
+    if (s.bikesCreated > 0) {
+      parts.add('${s.bikesCreated} new ${s.bikesCreated == 1 ? 'bike' : 'bikes'}');
+    }
+    if (s.ridesSkippedDuplicate > 0) {
+      parts.add('${s.ridesSkippedDuplicate} already imported');
+    }
+    if (s.ridesSkippedUnassigned > 0) {
+      parts.add('${s.ridesSkippedUnassigned} skipped (no bike assigned)');
+    }
+    if (s.alertsDispatched > 0) {
+      parts.add('${s.alertsDispatched} maintenance ${s.alertsDispatched == 1 ? 'alert' : 'alerts'}');
+    }
+    return '${s.providerName} sync: ${parts.join(', ')}.';
+  }
+
+  // --- Strava API Actions ---
+
+  Future<void> _saveStravaCredentials() async {
+    await ref.read(stravaApiServiceProvider).saveCredentials(
+          clientId: _stravaClientIdController.text,
+          clientSecret: _stravaClientSecretController.text,
+        );
+    setState(() => _showStravaConfig = false);
+    await _refreshCloudStatuses();
+    _showSnack('Saved Strava API credentials.');
+  }
+
+  Future<void> _connectStrava() async {
+    setState(() => _stravaBusy = true);
+    try {
+      await ref.read(stravaApiServiceProvider).connectWithBrowser();
+      ref.read(rideImporterRevisionProvider.notifier).bump();
+      await _refreshCloudStatuses();
+      _showSnack('Connected to Strava! Running initial ride sync...');
+      await _syncStravaNow();
+    } catch (e) {
+      _showSnack('Strava connection failed: $e');
+    } finally {
+      if (mounted) setState(() => _stravaBusy = false);
+    }
+  }
+
+  Future<void> _disconnectStrava() async {
+    await ref.read(stravaApiServiceProvider).disconnect();
+    ref.read(rideImporterRevisionProvider.notifier).bump();
+    await _refreshCloudStatuses();
+    _showSnack('Disconnected Strava.');
+  }
+
+  Future<void> _syncStravaNow() async {
+    setState(() => _stravaBusy = true);
+    try {
+      final summary =
+          await ref.read(rideAutoImportCoordinatorProvider).syncStrava(
+                defaultBikeId: ref.read(defaultImportBikeIdProvider),
+                unit: ref.read(distanceUnitProvider),
+                alertsEnabled: ref.read(alertsEnabledProvider),
+                dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
+                dueSoonThreshold:
+                    ref.read(dueSoonThresholdPctProvider) / 100.0,
+              );
+      await _refreshCloudStatuses();
+      _showSnack(_formatSyncSummary(summary));
+    } catch (e) {
+      _showSnack('Strava sync failed: $e');
+    } finally {
+      if (mounted) setState(() => _stravaBusy = false);
+    }
+  }
+
+  // --- Ride with GPS API Actions ---
+
+  Future<void> _connectRwgps() async {
+    setState(() => _rwgpsBusy = true);
+    try {
+      final rwgps = ref.read(rwgpsApiServiceProvider);
+      if (_rwgpsUsePasswordSignIn) {
+        await rwgps.connectWithCredentials(
+          apiKey: _rwgpsApiKeyController.text,
+          email: _rwgpsEmailController.text,
+          password: _rwgpsPasswordController.text,
+        );
+        _rwgpsPasswordController.clear();
+      } else {
+        await rwgps.connectWithToken(
+          apiKey: _rwgpsApiKeyController.text,
+          authToken: _rwgpsAuthTokenController.text,
+        );
+        _rwgpsAuthTokenController.clear();
+      }
+      ref.read(rideImporterRevisionProvider.notifier).bump();
+      if (mounted) setState(() => _showRwgpsConfig = false);
+      await _refreshCloudStatuses();
+      _showSnack('Connected to Ride with GPS! Running initial ride sync...');
+      await _syncRwgpsNow();
+    } catch (e) {
+      _showSnack('Ride with GPS connection failed: $e');
+    } finally {
+      if (mounted) setState(() => _rwgpsBusy = false);
+    }
+  }
+
+  Future<void> _disconnectRwgps() async {
+    await ref.read(rwgpsApiServiceProvider).disconnect();
+    ref.read(rideImporterRevisionProvider.notifier).bump();
+    await _refreshCloudStatuses();
+    _showSnack('Disconnected Ride with GPS.');
+  }
+
+  Future<void> _syncRwgpsNow() async {
+    setState(() => _rwgpsBusy = true);
+    try {
+      final summary =
+          await ref.read(rideAutoImportCoordinatorProvider).syncRwgps(
+                defaultBikeId: ref.read(defaultImportBikeIdProvider),
+                unit: ref.read(distanceUnitProvider),
+                alertsEnabled: ref.read(alertsEnabledProvider),
+                dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
+                dueSoonThreshold:
+                    ref.read(dueSoonThresholdPctProvider) / 100.0,
+              );
+      await _refreshCloudStatuses();
+      _showSnack(_formatSyncSummary(summary));
+    } catch (e) {
+      _showSnack('Ride with GPS sync failed: $e');
+    } finally {
+      if (mounted) setState(() => _rwgpsBusy = false);
+    }
+  }
+
+  // --- Maintenance Alert Actions ---
+
+  Future<void> _sendTestNotification() async {
+    try {
+      await ref.read(alertServiceProvider).sendTestNotification();
+      _showSnack('Test notification sent.');
+    } catch (e) {
+      _showSnack('Could not send test notification: $e');
+    }
   }
 
   // --- iCloud Actions ---
@@ -250,17 +442,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _busy = true);
     try {
       final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final fileName = 'bicycle_mileage_backup_$stamp.json';
+      final json = await JsonBackupService.exportToJson(
+        ref.read(repositoryProvider),
+      );
+
+      if (Platform.isIOS || Platform.isAndroid) {
+        // Save directly into the app's Documents folder (exposed in Apple Files
+        // via UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace).
+        final docsDir = await getApplicationDocumentsDirectory();
+        final outFile = File(p.join(docsDir.path, fileName));
+        await outFile.writeAsString(json);
+        _showSnack(
+          Platform.isIOS
+              ? 'Saved to Files → On My iPhone → Bicycle Mileage Tracker/$fileName'
+              : 'Backup saved to ${outFile.path}',
+        );
+        return;
+      }
+
       final location = await getSaveLocation(
-        suggestedName: 'bicycle_mileage_backup_$stamp.json',
+        suggestedName: fileName,
         acceptedTypeGroups: const [
-          XTypeGroup(label: 'JSON Backup', extensions: ['json']),
+          XTypeGroup(
+            label: 'JSON Backup',
+            extensions: ['json'],
+            uniformTypeIdentifiers: ['public.json'],
+          ),
         ],
       );
       if (location == null) return;
 
-      final json = await JsonBackupService.exportToJson(
-        ref.read(repositoryProvider),
-      );
       await File(location.path).writeAsString(json);
       _showSnack('Backup exported to ${location.path}');
     } catch (e) {
@@ -271,16 +483,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _restoreBackup() async {
-    const typeGroup = XTypeGroup(label: 'JSON Backup', extensions: ['json']);
-    final file = await openFile(acceptedTypeGroups: [typeGroup]);
+    XFile? file;
+    try {
+      const typeGroup = XTypeGroup(
+        label: 'JSON Backup',
+        extensions: ['json'],
+        uniformTypeIdentifiers: [
+          'public.json',
+          'public.plain-text',
+          'public.text',
+        ],
+      );
+      file = await openFile(acceptedTypeGroups: [typeGroup]);
+    } catch (e) {
+      _showSnack('Could not open file browser: $e');
+      return;
+    }
     if (file == null || !mounted) return;
+    final selectedFile = file;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Restore Backup?'),
         content: Text(
-          'Restoring "${file.name}" will replace your current local bicycles, components, service events, and rides.',
+          'Restoring "${selectedFile.name}" will replace your current local bicycles, components, service events, and rides.',
         ),
         actions: [
           TextButton(
@@ -298,7 +525,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     setState(() => _busy = true);
     try {
-      final content = await file.readAsString();
+      final content = await selectedFile.readAsString();
       final summary = await JsonBackupService.importFromJson(
         ref.read(repositoryProvider),
         content,
@@ -335,7 +562,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'This permanently erases all local bicycles, components, service logs, rides, and uploaded bike photos on this Mac. This action cannot be undone.',
+                    'This permanently erases all local bicycles, components, service logs, rides, and uploaded bike photos on this device. This action cannot be undone.',
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -396,14 +623,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
     final autoSync = ref.watch(autoSyncEnabledProvider);
+    final alertsEnabled = ref.watch(alertsEnabledProvider);
+    final dockBadgeEnabled = ref.watch(dockBadgeEnabledProvider);
+    final dueSoonPct = ref.watch(dueSoonThresholdPctProvider);
+    final autoImportInterval = ref.watch(autoImportIntervalMinutesProvider);
+    final defaultBikeId = ref.watch(defaultImportBikeIdProvider);
+    final bikes = (ref.watch(bikesStreamProvider).value ?? const [])
+        .where((b) => !b.isArchived)
+        .toList();
     final scheme = Theme.of(context).colorScheme;
     final dateFmt = DateFormat.yMMMd().add_jm();
 
     final icloud = _icloudStatus;
     final gdrive = _gdriveStatus;
+    final strava = _stravaStatus;
+    final rwgps = _rwgpsStatus;
+    final isCompact = AdaptiveLayout.isCompact(context);
+    final cardPad = EdgeInsets.all(isCompact ? 16 : 20);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: isCompact
+          ? const EdgeInsets.fromLTRB(16, 14, 16, 112)
+          : const EdgeInsets.all(24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
@@ -412,16 +654,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Text(
                 'Settings',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: (isCompact
+                        ? Theme.of(context).textTheme.headlineSmall
+                        : Theme.of(context).textTheme.headlineMedium)
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: isCompact ? 14 : 20),
               // Display Units
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -441,23 +683,723 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 16),
-                      SegmentedButton<DistanceUnit>(
-                        segments: const [
-                          ButtonSegment(
-                            value: DistanceUnit.miles,
-                            label: Text('Miles (mi / ft)'),
-                            icon: Icon(Icons.straighten),
+                      if (isCompact)
+                        LiquidGlassSegmentedControl<DistanceUnit>(
+                          segments: const [
+                            LiquidGlassSegment(
+                              value: DistanceUnit.miles,
+                              label: 'Miles (mi)',
+                              icon: Icons.straighten,
+                            ),
+                            LiquidGlassSegment(
+                              value: DistanceUnit.kilometers,
+                              label: 'Kilometers (km)',
+                              icon: Icons.straighten,
+                            ),
+                          ],
+                          selected: unit,
+                          onChanged: (next) => ref
+                              .read(distanceUnitProvider.notifier)
+                              .setUnit(next),
+                        )
+                      else
+                        SegmentedButton<DistanceUnit>(
+                          segments: const [
+                            ButtonSegment(
+                              value: DistanceUnit.miles,
+                              label: Text('Miles (mi / ft)'),
+                              icon: Icon(Icons.straighten),
+                            ),
+                            ButtonSegment(
+                              value: DistanceUnit.kilometers,
+                              label: Text('Kilometers (km / m)'),
+                              icon: Icon(Icons.straighten),
+                            ),
+                          ],
+                          selected: {unit},
+                          onSelectionChanged: (sel) => ref
+                              .read(distanceUnitProvider.notifier)
+                              .setUnit(sel.first),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Ride Auto-Import (Strava & Ride with GPS)
+              Card(
+                child: Padding(
+                  padding: cardPad,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.sync_rounded,
+                            color: AppTheme.stravaOrange,
                           ),
-                          ButtonSegment(
-                            value: DistanceUnit.kilometers,
-                            label: Text('Kilometers (km / m)'),
-                            icon: Icon(Icons.straighten),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Ride Auto-Import (Strava & RWGPS)',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
                           ),
                         ],
-                        selected: {unit},
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Automatically pull new cycling activities directly from your Strava or Ride with GPS account with zero intermediary servers. Rides deduplicate seamlessly against existing CSV imports.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Strava API v3 Subsection
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.cloud_done_outlined,
+                            size: 18,
+                            color: AppTheme.stravaOrange,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Strava API',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          _ConnectionBadge(
+                            connected: strava?.isConnected ?? false,
+                            connectedLabel: strava?.athleteName != null
+                                ? strava!.athleteName!
+                                : 'Connected',
+                          ),
+                        ],
+                      ),
+                      if (strava?.lastSyncedAt != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Last synced: ${dateFmt.format(strava!.lastSyncedAt!.toLocal())}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (strava?.isConnected ?? false) ...[
+                            FilledButton.icon(
+                              onPressed: _stravaBusy ? null : _syncStravaNow,
+                              icon: _stravaBusy
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.sync, size: 18),
+                              label: const Text('Sync Strava Now'),
+                            ),
+                            OutlinedButton(
+                              onPressed: _stravaBusy ? null : _disconnectStrava,
+                              child: const Text('Disconnect'),
+                            ),
+                          ] else ...[
+                            FilledButton.tonalIcon(
+                              onPressed: (_stravaBusy ||
+                                      !(strava?.hasCredentials ?? false))
+                                  ? null
+                                  : _connectStrava,
+                              icon: const Icon(Icons.login, size: 18),
+                              label: const Text('Connect with Strava'),
+                            ),
+                          ],
+                          TextButton.icon(
+                            onPressed: () => setState(
+                              () => _showStravaConfig = !_showStravaConfig,
+                            ),
+                            icon: const Icon(Icons.vpn_key_outlined, size: 17),
+                            label: Text(
+                              (strava?.hasCredentials ?? false)
+                                  ? 'Edit Strava API Keys'
+                                  : 'Configure Strava API',
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_showStravaConfig) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest
+                                .withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Personal Strava API App Setup:',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '1. Visit strava.com/settings/api and create a free personal API application.\n'
+                                '2. Set "Authorization Callback Domain" to: localhost\n'
+                                '3. Copy your Client ID and Client Secret below (stored locally on your Mac only).',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _stravaClientIdController,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Strava Client ID',
+                                  isDense: true,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _stravaClientSecretController,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Strava Client Secret',
+                                  isDense: true,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              DropdownButtonFormField<int>(
+                                initialValue: strava?.lookbackDays ?? 90,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Initial Import Lookback',
+                                  isDense: true,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 30,
+                                    child: Text(
+                                      'Last 30 days',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 90,
+                                    child: Text(
+                                      'Last 90 days (Recommended)',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 365,
+                                    child: Text(
+                                      'Last 1 year',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 0,
+                                    child: Text(
+                                      'All history',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (days) async {
+                                  if (days == null) return;
+                                  await ref
+                                      .read(stravaApiServiceProvider)
+                                      .setLookbackDays(days);
+                                  await _refreshCloudStatuses();
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () => _showStravaConfig = false,
+                                    ),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed: _saveStravaCredentials,
+                                    child: const Text('Save Credentials'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const Divider(height: 28),
+
+                      // Ride with GPS API v1 Subsection
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.explore_outlined,
+                            size: 18,
+                            color: Color(0xFF10B981),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Ride with GPS (RWGPS)',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          _ConnectionBadge(
+                            connected: rwgps?.isConnected ?? false,
+                            connectedLabel: rwgps?.userLabel != null
+                                ? rwgps!.userLabel!
+                                : 'Connected',
+                          ),
+                        ],
+                      ),
+                      if (rwgps?.lastSyncedAt != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Last synced: ${dateFmt.format(rwgps!.lastSyncedAt!.toLocal())}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (rwgps?.isConnected ?? false) ...[
+                            FilledButton.icon(
+                              onPressed: _rwgpsBusy ? null : _syncRwgpsNow,
+                              icon: _rwgpsBusy
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.sync, size: 18),
+                              label: const Text('Sync RWGPS Now'),
+                            ),
+                            OutlinedButton(
+                              onPressed: _rwgpsBusy ? null : _disconnectRwgps,
+                              child: const Text('Disconnect'),
+                            ),
+                          ],
+                          TextButton.icon(
+                            onPressed: () => setState(
+                              () => _showRwgpsConfig = !_showRwgpsConfig,
+                            ),
+                            icon: const Icon(Icons.vpn_key_outlined, size: 17),
+                            label: Text(
+                              (rwgps?.isConnected ?? false)
+                                  ? 'Update RWGPS Token'
+                                  : 'Connect Ride with GPS',
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_showRwgpsConfig) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest
+                                .withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Ride with GPS API v1 Setup:',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Create a free API client in your Ride with GPS account settings to obtain an API Key, then paste an Auth Token or sign in once to generate a token (your password is never saved).',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _rwgpsApiKeyController,
+                                decoration: const InputDecoration(
+                                  labelText: 'RWGPS API Key',
+                                  isDense: true,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SegmentedButton<bool>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: false,
+                                    label: Text('Auth Token'),
+                                  ),
+                                  ButtonSegment(
+                                    value: true,
+                                    label: Text('One-Time Sign-In'),
+                                  ),
+                                ],
+                                selected: {_rwgpsUsePasswordSignIn},
+                                onSelectionChanged: (sel) => setState(
+                                  () => _rwgpsUsePasswordSignIn = sel.first,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              if (!_rwgpsUsePasswordSignIn)
+                                TextField(
+                                  controller: _rwgpsAuthTokenController,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'RWGPS Auth Token',
+                                    isDense: true,
+                                  ),
+                                )
+                              else ...[
+                                TextField(
+                                  controller: _rwgpsEmailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  decoration: const InputDecoration(
+                                    labelText: 'RWGPS Account Email',
+                                    isDense: true,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: _rwgpsPasswordController,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(
+                                    labelText:
+                                        'RWGPS Password (used once, never stored)',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              DropdownButtonFormField<int>(
+                                initialValue: rwgps?.lookbackDays ?? 90,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Initial Import Lookback',
+                                  isDense: true,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 30,
+                                    child: Text(
+                                      'Last 30 days',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 90,
+                                    child: Text(
+                                      'Last 90 days (Recommended)',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 365,
+                                    child: Text(
+                                      'Last 1 year',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 0,
+                                    child: Text(
+                                      'All history',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (days) async {
+                                  if (days == null) return;
+                                  await ref
+                                      .read(rwgpsApiServiceProvider)
+                                      .setLookbackDays(days);
+                                  await _refreshCloudStatuses();
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () => _showRwgpsConfig = false,
+                                    ),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed:
+                                        _rwgpsBusy ? null : _connectRwgps,
+                                    child: const Text('Connect & Sync'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const Divider(height: 28),
+
+                      // Shared Auto-Import Schedule & Default Bike
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          SizedBox(
+                            width: isCompact ? double.infinity : 260,
+                            child: DropdownButtonFormField<int>(
+                              initialValue: const [-1, 0, 15, 30, 60]
+                                      .contains(autoImportInterval)
+                                  ? autoImportInterval
+                                  : 30,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Auto-Import Schedule',
+                                isDense: true,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: -1,
+                                  child: Text(
+                                    'Off (Manual Sync Only)',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 0,
+                                  child: Text(
+                                    'On App Launch Only',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 15,
+                                  child: Text(
+                                    'Every 15 minutes',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 30,
+                                  child: Text(
+                                    'Every 30 minutes',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 60,
+                                  child: Text(
+                                    'Every 60 minutes',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                              onChanged: (mins) {
+                                if (mins != null) {
+                                  ref
+                                      .read(
+                                        autoImportIntervalMinutesProvider
+                                            .notifier,
+                                      )
+                                      .setMinutes(mins);
+                                }
+                              },
+                            ),
+                          ),
+                          SizedBox(
+                            width: isCompact ? double.infinity : 300,
+                            child: DropdownButtonFormField<int?>(
+                              initialValue:
+                                  bikes.any((b) => b.id == defaultBikeId)
+                                      ? defaultBikeId
+                                      : null,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Default Bike (Unassigned Rides)',
+                                isDense: true,
+                              ),
+                              items: [
+                                const DropdownMenuItem<int?>(
+                                  value: null,
+                                  child: Text(
+                                    'Skip rides without bike gear',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                ...bikes.map(
+                                  (b) => DropdownMenuItem<int?>(
+                                    value: b.id,
+                                    child: Text(
+                                      b.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (bikeId) => ref
+                                  .read(defaultImportBikeIdProvider.notifier)
+                                  .setBikeId(bikeId),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Maintenance Alerts Card
+              Card(
+                child: Padding(
+                  padding: cardPad,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_active_outlined,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Maintenance Alerts',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Receive native macOS/iOS notifications once per service cycle whenever a component crosses its "Due Soon" or "Overdue" threshold.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Native OS Maintenance Notifications'),
+                        subtitle: const Text(
+                          'Show system banners when imported or logged rides push parts past service thresholds.',
+                        ),
+                        value: alertsEnabled,
+                        onChanged: (enabled) async {
+                          await ref
+                              .read(alertsEnabledProvider.notifier)
+                              .setEnabled(enabled);
+                          if (enabled) {
+                            await ref
+                                .read(alertServiceProvider)
+                                .requestPermission();
+                          }
+                        },
+                      ),
+                      if (Platform.isMacOS || Platform.isIOS)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            Platform.isMacOS
+                                ? 'macOS Dock Icon Alert Badge'
+                                : 'App Icon Alert Badge',
+                          ),
+                          subtitle: const Text(
+                            'Display the count of Due Soon & Overdue components on the app icon.',
+                          ),
+                          value: dockBadgeEnabled,
+                          onChanged: (enabled) async {
+                            await ref
+                                .read(dockBadgeEnabledProvider.notifier)
+                                .setEnabled(enabled);
+                            final fleet = ref.read(fleetOverviewProvider).value;
+                            await ref.read(alertServiceProvider).syncDockBadge(
+                                  alertCount: fleet?.totalAlertsCount ?? 0,
+                                  dockBadgeEnabled: enabled,
+                                );
+                          },
+                        ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Due Soon Warning Threshold',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<int>(
+                        segments: const [
+                          ButtonSegment(value: 75, label: Text('75%')),
+                          ButtonSegment(value: 80, label: Text('80%')),
+                          ButtonSegment(value: 85, label: Text('85%')),
+                          ButtonSegment(value: 90, label: Text('90%')),
+                        ],
+                        selected: {
+                          const [75, 80, 85, 90].contains(dueSoonPct)
+                              ? dueSoonPct
+                              : 80,
+                        },
                         onSelectionChanged: (sel) => ref
-                            .read(distanceUnitProvider.notifier)
-                            .setUnit(sel.first),
+                            .read(dueSoonThresholdPctProvider.notifier)
+                            .setPercent(sel.first),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.tonalIcon(
+                        onPressed: _sendTestNotification,
+                        icon: const Icon(
+                          Icons.notifications_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Send Test Notification'),
                       ),
                     ],
                   ),
@@ -468,7 +1410,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // iCloud Sync Card (macOS & iOS)
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -496,13 +1438,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Bidirectional merge sync of bikes, components, service history, rides, and bike photos. '
-                        'Automatically uses Apple\'s native iCloud Container when signed with an Apple Developer Team (macOS & iOS), or an iCloud Drive folder right away on macOS.',
+                        Platform.isIOS
+                            ? 'Bidirectional merge sync of bikes, components, service history, rides, and bike photos using your Apple iCloud Documents Container.'
+                            : 'Bidirectional merge sync of bikes, components, service history, rides, and bike photos. '
+                                'Automatically uses Apple\'s native iCloud Container when signed with an Apple Developer Team (macOS & iOS), or an iCloud Drive folder right away on macOS.',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
+                      if (Platform.isIOS && !(icloud?.isConnected ?? false)) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Enable iCloud Documents in Xcode Signing & Capabilities with your Apple Developer Team to activate automatic Mac ↔ iPhone sync.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.primary),
+                        ),
+                      ],
                       if (icloud?.locationDescription != null) ...[
                         const SizedBox(height: 10),
                         Text(
@@ -568,7 +1522,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // Google Drive Sync & Backups Card
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -755,7 +1709,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   Icons.history_rounded,
                                   size: 18,
                                 ),
-                                title: Text(entry.name),
+                                title: Text(
+                                  entry.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 subtitle: Text(
                                   entry.modifiedTime == null
                                       ? ''
@@ -804,7 +1762,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // Auto-sync & Local JSON Backup
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -867,7 +1825,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -878,15 +1836,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             color: AppTheme.overdueColor,
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            'Danger Zone',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.overdueColor,
-                                ),
+                          Expanded(
+                            child: Text(
+                              'Danger Zone',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.overdueColor,
+                                  ),
+                            ),
                           ),
                         ],
                       ),
@@ -919,7 +1879,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // About Card with Custom Logo
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: cardPad,
                   child: Row(
                     children: [
                       ClipRRect(
@@ -949,7 +1909,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Native macOS app built with Flutter & local SQLite (Drift), structured for iCloud + Google Drive cross-device sync and future iOS & Android builds.',
+                              'Native macOS & iOS workshop app built with Flutter & local SQLite (Drift) with iCloud + Google Drive cross-device sync.',
                               style: Theme.of(context)
                                   .textTheme
                                   .bodySmall

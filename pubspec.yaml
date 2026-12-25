@@ -50,6 +50,8 @@ dependencies:
   googleapis_auth: ^2.4.0
   url_launcher: ^6.3.3
   http: ^1.7.0
+  image_picker: ^1.2.4
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:

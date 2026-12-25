@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 
 const List<String> kRideActivityTypes = [
   'Ride',
@@ -20,11 +21,13 @@ Future<int?> showRideEditorDialog(
   int? initialBikeId,
   Ride? existingRide,
 }) {
-  return showDialog<int>(
+  return AdaptiveLayout.showModal<int>(
     context: context,
-    builder: (context) => _RideEditorDialog(
+    desktopMaxWidth: 480,
+    builder: (ctx, isCompact) => _RideEditorDialog(
       initialBikeId: initialBikeId,
       existingRide: existingRide,
+      isCompact: isCompact,
     ),
   );
 }
@@ -33,10 +36,12 @@ class _RideEditorDialog extends ConsumerStatefulWidget {
   const _RideEditorDialog({
     this.initialBikeId,
     this.existingRide,
+    required this.isCompact,
   });
 
   final int? initialBikeId;
   final Ride? existingRide;
+  final bool isCompact;
 
   @override
   ConsumerState<_RideEditorDialog> createState() => _RideEditorDialogState();
@@ -109,6 +114,7 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
       final distVal = double.parse(_distanceController.text.trim());
       final distMeters = unit.toMeters(distVal);
 
+      AppHaptics.medium();
       final existing = widget.existingRide;
       if (existing == null) {
         final id = await repo.addManualRide(
@@ -145,135 +151,122 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
     final unit = ref.watch(distanceUnitProvider);
     final bikes = ref.watch(bikesStreamProvider).value ?? const [];
     final isEdit = widget.existingRide != null;
+    final compact = widget.isCompact;
 
     if (_selectedBikeId == null && bikes.isNotEmpty) {
       _selectedBikeId = bikes.first.id;
     }
 
-    return AlertDialog(
-      title: Text(isEdit ? 'Edit Ride' : 'Log Manual Ride'),
-      content: SizedBox(
-        width: 460,
-        child: bikes.isEmpty
-            ? const Text('Add a bicycle first before logging a ride.')
-            : Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AdaptiveModalScaffold(
+      title: isEdit ? 'Edit Ride' : 'Log Ride',
+      isCompact: compact,
+      primaryLabel: isEdit ? 'Save' : 'Log',
+      primaryEnabled: !_saving && bikes.isNotEmpty,
+      onPrimary: _save,
+      body: bikes.isEmpty
+          ? const Text('Add a bicycle first before logging a ride.')
+          : Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: bikes.any((b) => b.id == _selectedBikeId)
+                        ? _selectedBikeId
+                        : bikes.first.id,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Bicycle *'),
+                    items: bikes
+                        .map(
+                          (b) => DropdownMenuItem(
+                            value: b.id,
+                            child: Text(
+                              b.isArchived ? '${b.name} (Archived)' : b.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedBikeId = v),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _nameController,
+                    autofocus: !isEdit && !compact,
+                    decoration: const InputDecoration(
+                      labelText: 'Ride Name',
+                      hintText: 'e.g. Saturday Loop, Morning Commute',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      DropdownButtonFormField<int>(
-                        initialValue: bikes.any((b) => b.id == _selectedBikeId)
-                            ? _selectedBikeId
-                            : bikes.first.id,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Bicycle *'),
-                        items: bikes
-                            .map(
-                              (b) => DropdownMenuItem(
-                                value: b.id,
-                                child: Text(
-                                  b.isArchived ? '${b.name} (Archived)' : b.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() => _selectedBikeId = v),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _nameController,
-                        autofocus: !isEdit,
-                        decoration: const InputDecoration(
-                          labelText: 'Ride Name',
-                          hintText: 'e.g. Saturday Loop, Morning Commute',
+                      Expanded(
+                        child: TextFormField(
+                          controller: _distanceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Distance (${unit.shortLabel}) *',
+                            hintText: 'e.g. 28.5',
+                          ),
+                          validator: (v) {
+                            final n = double.tryParse((v ?? '').trim());
+                            if (n == null || n <= 0) {
+                              return 'Enter distance > 0';
+                            }
+                            return null;
+                          },
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _distanceController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: 'Distance (${unit.shortLabel}) *',
-                                hintText: 'e.g. 28.5',
-                              ),
-                              validator: (v) {
-                                final n = double.tryParse((v ?? '').trim());
-                                if (n == null || n <= 0) {
-                                  return 'Enter distance > 0';
-                                }
-                                return null;
-                              },
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: InkWell(
+                          onTap: _pickDate,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Ride Date *',
+                              suffixIcon: Icon(Icons.calendar_today, size: 18),
                             ),
+                            child: Text(DateFormat.yMMMd().format(_rideDate)),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: InkWell(
-                              onTap: _pickDate,
-                              borderRadius: BorderRadius.circular(10),
-                              child: InputDecorator(
-                                decoration: const InputDecoration(
-                                  labelText: 'Ride Date *',
-                                  suffixIcon:
-                                      Icon(Icons.calendar_today, size: 18),
-                                ),
-                                child: Text(DateFormat.yMMMd().format(_rideDate)),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      DropdownButtonFormField<String>(
-                        initialValue: _activityType,
-                        isExpanded: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Activity Type'),
-                        items: kRideActivityTypes
-                            .map(
-                              (t) => DropdownMenuItem(
-                                value: t,
-                                child: Text(t, overflow: TextOverflow.ellipsis),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _activityType = v);
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _notesController,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Notes',
-                          hintText: 'Weather, route conditions, etc.',
                         ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    initialValue: _activityType,
+                    isExpanded: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Activity Type'),
+                    items: kRideActivityTypes
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _activityType = v);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _notesController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes',
+                      hintText: 'Weather, route conditions, etc.',
+                    ),
+                  ),
+                ],
               ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        if (bikes.isNotEmpty)
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(isEdit ? 'Save Ride' : 'Log Ride'),
-          ),
-      ],
+            ),
     );
   }
 }

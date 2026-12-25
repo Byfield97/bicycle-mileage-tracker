@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
 import '../screens/bicycles_screen.dart';
 import '../screens/dashboard_screen.dart';
@@ -10,6 +13,7 @@ import '../screens/settings_screen.dart';
 import '../screens/strava_import_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bike_dialogs.dart';
+import 'ios_bottom_bar.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -28,11 +32,20 @@ class _AppShellState extends ConsumerState<AppShell> {
   ];
 
   bool _didAttemptStartupSync = false;
+  bool _rideImportInFlight = false;
+  Timer? _autoImportTimer;
 
   @override
   void initState() {
     super.initState();
     Future<void>.microtask(_runStartupAutoSyncIfConfigured);
+  }
+
+  @override
+  void dispose() {
+    _autoImportTimer?.cancel();
+    _autoImportTimer = null;
+    super.dispose();
   }
 
   Future<void> _runStartupAutoSyncIfConfigured() async {
@@ -41,27 +54,130 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     try {
       final autoSync = ref.read(autoSyncEnabledProvider);
-      if (!autoSync) return;
+      if (autoSync) {
+        final coordinator = ref.read(syncCoordinatorProvider);
+        final icloud = ref.read(iCloudSyncServiceProvider);
+        final icloudStatus = await icloud.getStatus();
+        if (icloudStatus.isConnected) {
+          await coordinator.syncWith(icloud);
+        }
 
-      final coordinator = ref.read(syncCoordinatorProvider);
-      final icloud = ref.read(iCloudSyncServiceProvider);
-      final icloudStatus = await icloud.getStatus();
-      if (icloudStatus.isConnected) {
-        await coordinator.syncWith(icloud);
-      }
-
-      final gdrive = ref.read(googleDriveSyncServiceProvider);
-      final gdriveStatus = await gdrive.getStatus();
-      if (gdriveStatus.isSignedIn) {
-        await coordinator.syncWith(gdrive);
+        final gdrive = ref.read(googleDriveSyncServiceProvider);
+        final gdriveStatus = await gdrive.getStatus();
+        if (gdriveStatus.isSignedIn) {
+          await coordinator.syncWith(gdrive);
+        }
       }
     } catch (_) {
       // Background auto-sync failures should never interrupt app launch.
     }
+
+    if (!mounted) return;
+    await _configureAutoImportSchedule(runImmediately: true);
+  }
+
+  Future<void> _configureAutoImportSchedule({
+    bool runImmediately = false,
+  }) async {
+    _autoImportTimer?.cancel();
+    _autoImportTimer = null;
+
+    if (!mounted) return;
+    final intervalMinutes = ref.read(autoImportIntervalMinutesProvider);
+    if (intervalMinutes < 0) return;
+
+    bool hasConnected = false;
+    try {
+      final stravaStatus = await ref.read(stravaApiServiceProvider).getStatus();
+      final rwgpsStatus = await ref.read(rwgpsApiServiceProvider).getStatus();
+      hasConnected = stravaStatus.isConnected || rwgpsStatus.isConnected;
+    } catch (_) {
+      return;
+    }
+
+    if (!mounted || !hasConnected) return;
+
+    if (runImmediately) {
+      unawaited(_runBackgroundRideImport());
+    }
+
+    if (intervalMinutes > 0) {
+      _autoImportTimer = Timer.periodic(
+        Duration(minutes: intervalMinutes),
+        (_) => unawaited(_runBackgroundRideImport()),
+      );
+    }
+  }
+
+  Future<void> _runBackgroundRideImport() async {
+    if (_rideImportInFlight || !mounted) return;
+    _rideImportInFlight = true;
+    try {
+      final coordinator = ref.read(rideAutoImportCoordinatorProvider);
+      await coordinator.syncAllConnected(
+        defaultBikeId: ref.read(defaultImportBikeIdProvider),
+        unit: ref.read(distanceUnitProvider),
+        alertsEnabled: ref.read(alertsEnabledProvider),
+        dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
+        dueSoonThreshold: ref.read(dueSoonThresholdPctProvider) / 100.0,
+      );
+    } catch (_) {
+      // Background auto-import errors should never interrupt active use.
+    } finally {
+      _rideImportInFlight = false;
+    }
+  }
+
+  void _evaluateFleetAlerts(FleetOverviewStats fleet) {
+    if (!mounted) return;
+    final alertService = ref.read(alertServiceProvider);
+    final unit = ref.read(distanceUnitProvider);
+    final alertsEnabled = ref.read(alertsEnabledProvider);
+    final dockBadgeEnabled = ref.read(dockBadgeEnabledProvider);
+    unawaited(
+      alertService
+          .evaluateAndNotify(
+            fleet: fleet,
+            unit: unit,
+            alertsEnabled: alertsEnabled,
+            dockBadgeEnabled: dockBadgeEnabled,
+          )
+          .then<void>((_) {}, onError: (_) {}),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(autoImportIntervalMinutesProvider, (_, _) {
+      unawaited(_configureAutoImportSchedule());
+    });
+    ref.listen<int>(rideImporterRevisionProvider, (_, _) {
+      unawaited(_configureAutoImportSchedule());
+    });
+    ref.listen<AsyncValue<FleetOverviewStats>>(
+      fleetOverviewProvider,
+      (_, next) {
+        final fleet = next.value;
+        if (fleet != null) {
+          _evaluateFleetAlerts(fleet);
+        }
+      },
+    );
+    ref.listen<bool>(dockBadgeEnabledProvider, (_, enabled) {
+      final fleet = ref.read(fleetOverviewProvider).value;
+      if (fleet != null) {
+        unawaited(
+          ref
+              .read(alertServiceProvider)
+              .syncDockBadge(
+                alertCount: fleet.totalAlertsCount,
+                dockBadgeEnabled: enabled,
+              )
+              .catchError((_) {}),
+        );
+      }
+    });
+
     final navIndex = ref.watch(navIndexProvider);
     final fleet = ref.watch(fleetOverviewProvider).value;
     final unit = ref.watch(distanceUnitProvider);
@@ -114,49 +230,22 @@ class _AppShellState extends ConsumerState<AppShell> {
               );
             }
 
-            // Compact / Mobile layout (iOS & Android ready)
+            // Compact / Mobile layout (iOS Liquid Glass floating dock + detached `+` orb)
             return Scaffold(
+              extendBody: true,
               body: SafeArea(
+                bottom: false,
                 child: IndexedStack(
                   index: navIndex,
                   children: _screens,
                 ),
               ),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: navIndex,
-                onDestinationSelected: (i) =>
+              bottomNavigationBar: IOSWorkshopBottomBar(
+                selectedNavIndex: navIndex,
+                alertCount: alertCount,
+                overdueCount: fleet?.overdueCount ?? 0,
+                onSelectNavIndex: (i) =>
                     ref.read(navIndexProvider.notifier).setIndex(i),
-                destinations: [
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: alertCount > 0,
-                      label: Text('$alertCount'),
-                      child: const Icon(Icons.dashboard_outlined),
-                    ),
-                    selectedIcon: const Icon(Icons.dashboard_rounded),
-                    label: 'Dashboard',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.pedal_bike_outlined),
-                    selectedIcon: Icon(Icons.pedal_bike_rounded),
-                    label: 'Bicycles',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.directions_bike_outlined),
-                    selectedIcon: Icon(Icons.directions_bike),
-                    label: 'Rides',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.file_upload_outlined),
-                    selectedIcon: Icon(Icons.file_upload_rounded),
-                    label: 'Import',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: 'Settings',
-                  ),
-                ],
               ),
             );
           },

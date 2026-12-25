@@ -71,6 +71,7 @@ class ComponentMileageStats {
     required this.serviceCount,
     required this.lastServicedAt,
     required this.lastResettingServiceAt,
+    this.dueSoonThreshold = 0.80,
   });
 
   final BikeComponent component;
@@ -80,6 +81,7 @@ class ComponentMileageStats {
   final int serviceCount;
   final DateTime? lastServicedAt;
   final DateTime? lastResettingServiceAt;
+  final double dueSoonThreshold;
 
   bool get isRetired => component.retiredAt != null;
 
@@ -105,7 +107,7 @@ class ComponentMileageStats {
     final fraction = wearFraction;
     if (fraction == null) return MaintenanceStatus.untracked;
     if (fraction >= 1.0) return MaintenanceStatus.overdue;
-    if (fraction >= 0.8) return MaintenanceStatus.dueSoon;
+    if (fraction >= dueSoonThreshold) return MaintenanceStatus.dueSoon;
     return MaintenanceStatus.healthy;
   }
 }

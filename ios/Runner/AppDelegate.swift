@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -13,6 +14,7 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     IOSICloudSyncBridge.register(with: engineBridge.applicationRegistrar.messenger())
+    IOSNotificationsBridge.register(with: engineBridge.applicationRegistrar.messenger())
   }
 }
 
@@ -173,5 +175,82 @@ final class IOSICloudSyncBridge {
     }
     if let err = coordinatorError { throw err }
     if let err = innerError { throw err }
+  }
+}
+
+/// Zero-dependency native iOS notification bridge matching macOS's
+/// `com.bicycletracker/notifications` MethodChannel contract.
+final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
+  private static var shared: IOSNotificationsBridge?
+
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.bicycletracker/notifications",
+      binaryMessenger: messenger
+    )
+    let bridge = IOSNotificationsBridge()
+    shared = bridge
+    UNUserNotificationCenter.current().delegate = bridge
+    channel.setMethodCallHandler { call, result in
+      bridge.handle(call: call, result: result)
+    }
+  }
+
+  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "requestPermission":
+      UNUserNotificationCenter.current().requestAuthorization(
+        options: [.alert, .sound, .badge]
+      ) { granted, _ in
+        DispatchQueue.main.async { result(granted) }
+      }
+
+    case "showNotification":
+      let id = (args["id"] as? String) ?? UUID().uuidString
+      let content = UNMutableNotificationContent()
+      content.title = (args["title"] as? String) ?? "Bicycle Mileage Tracker"
+      if let subtitle = args["subtitle"] as? String, !subtitle.isEmpty {
+        content.subtitle = subtitle
+      }
+      content.body = (args["body"] as? String) ?? ""
+      content.sound = .default
+      let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+      UNUserNotificationCenter.current().add(request) { error in
+        DispatchQueue.main.async {
+          if let error = error {
+            result(FlutterError(code: "NOTIF_ERR", message: error.localizedDescription, details: nil))
+          } else {
+            result(nil)
+          }
+        }
+      }
+
+    case "setDockBadge":
+      let count = (args["count"] as? Int) ?? 0
+      DispatchQueue.main.async {
+        if #available(iOS 16.0, *) {
+          UNUserNotificationCenter.current().setBadgeCount(count) { _ in }
+        } else {
+          UIApplication.shared.applicationIconBadgeNumber = count
+        }
+        result(nil)
+      }
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if #available(iOS 14.0, *) {
+      completionHandler([.banner, .sound, .list])
+    } else {
+      completionHandler([.alert, .sound])
+    }
   }
 }

@@ -54,6 +54,7 @@ class MileageCalculator {
     required BikeComponent component,
     required List<Ride> bikeRides,
     required List<ServiceEvent> componentServices,
+    double dueSoonThreshold = 0.80,
   }) {
     final activeRides = bikeRides.where((ride) {
       if (ride.bikeId != component.bikeId) return false;
@@ -101,6 +102,7 @@ class MileageCalculator {
       serviceCount: componentServices.length,
       lastServicedAt: latestAnyService,
       lastResettingServiceAt: latestResetService?.servicedAt,
+      dueSoonThreshold: dueSoonThreshold,
     );
   }
 
@@ -109,6 +111,7 @@ class MileageCalculator {
     required List<Ride> allRides,
     required List<BikeComponent> allComponents,
     required List<ServiceEvent> allServiceEvents,
+    double dueSoonThreshold = 0.80,
   }) {
     final bikeRides = allRides.where((r) => r.bikeId == bike.id).toList();
     final breakdown = computeMileageBreakdown(
@@ -139,6 +142,7 @@ class MileageCalculator {
         component: comp,
         bikeRides: bikeRides,
         componentServices: servicesByComponent[comp.id] ?? const [],
+        dueSoonThreshold: dueSoonThreshold,
       );
       if (stats.isRetired) {
         retired.add(stats);

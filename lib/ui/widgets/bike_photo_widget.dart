@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/bike_bar_style.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
 import 'bike_bar_icons.dart';
+import 'liquid_glass.dart';
 
 /// Displays a bicycle's uploaded photo from [BikePhotoStorage], falling back
 /// cleanly to the bicycle's BikeBar vector icon if no photo is set.
@@ -102,45 +104,104 @@ class BikePhotoView extends ConsumerWidget {
 
         return InkWell(
           borderRadius: borderRadius,
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (ctx) => Dialog(
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820, maxHeight: 680),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              bikeName ?? 'Bicycle Photo',
-                              style: Theme.of(ctx)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
+          onTap: () {
+            if (AdaptiveLayout.isCompact(context)) {
+              showDialog<void>(
+                context: context,
+                barrierColor: Colors.black.withValues(alpha: 0.88),
+                builder: (ctx) => SafeArea(
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4.0,
+                          child: Image.file(file, fit: BoxFit.contain),
+                        ),
+                      ),
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        top: 12,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: LiquidGlassPill(
+                                  tintColor: const Color(0xFF0A141A),
+                                  tintOpacity: 0.62,
+                                  child: Text(
+                                    bikeName ?? 'Bicycle Photo',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
+                            const SizedBox(width: 10),
+                            LiquidGlassIconButton(
+                              icon: Icons.close_rounded,
+                              iconColor: Colors.white,
+                              tintColor: const Color(0xFF0A141A),
+                              onTap: () => Navigator.of(ctx).pop(),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Flexible(
-                      child: InteractiveViewer(
-                        child: Image.file(file, fit: BoxFit.contain),
+                    ],
+                  ),
+                ),
+              );
+              return;
+            }
+
+            showDialog<void>(
+              context: context,
+              builder: (ctx) => Dialog(
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: 820, maxHeight: 680),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                bikeName ?? 'Bicycle Photo',
+                                style: Theme.of(ctx)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      Flexible(
+                        child: InteractiveViewer(
+                          child: Image.file(file, fit: BoxFit.contain),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
           child: imageWidget,
         );
       },

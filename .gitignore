@@ -40,6 +40,8 @@ migrate_working_dir/
 *backup*.json
 bicycle_mileage_sync.json
 gdrive_credentials.json
+strava_oauth_tokens.json
+rwgps_auth.json
 
 # Symbolication related
 app.*.symbols

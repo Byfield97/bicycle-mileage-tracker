@@ -1,14 +1,16 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/repositories/tracker_repository.dart';
 import '../../domain/models/component_categories.dart';
 import '../../domain/services/mileage_calculator.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
+import 'cycling_visuals.dart';
 import 'status_badges.dart';
 
 Future<int?> showComponentEditorDialog(
@@ -17,11 +19,13 @@ Future<int?> showComponentEditorDialog(
   required int bikeId,
   BikeComponent? existingComponent,
 }) {
-  return showDialog<int>(
+  return AdaptiveLayout.showModal<int>(
     context: context,
-    builder: (context) => _ComponentEditorDialog(
+    desktopMaxWidth: 540,
+    builder: (ctx, isCompact) => _ComponentEditorDialog(
       bikeId: bikeId,
       existingComponent: existingComponent,
+      isCompact: isCompact,
     ),
   );
 }
@@ -31,9 +35,13 @@ Future<bool?> showLogServiceDialog(
   WidgetRef ref, {
   required BikeComponent component,
 }) {
-  return showDialog<bool>(
+  return AdaptiveLayout.showModal<bool>(
     context: context,
-    builder: (context) => _LogServiceDialog(component: component),
+    desktopMaxWidth: 460,
+    builder: (ctx, isCompact) => _LogServiceDialog(
+      component: component,
+      isCompact: isCompact,
+    ),
   );
 }
 
@@ -42,9 +50,13 @@ Future<bool?> showRetireReplaceDialog(
   WidgetRef ref, {
   required BikeComponent component,
 }) {
-  return showDialog<bool>(
+  return AdaptiveLayout.showModal<bool>(
     context: context,
-    builder: (context) => _RetireReplaceDialog(component: component),
+    desktopMaxWidth: 500,
+    builder: (ctx, isCompact) => _RetireReplaceDialog(
+      component: component,
+      isCompact: isCompact,
+    ),
   );
 }
 
@@ -54,23 +66,133 @@ Future<void> showComponentDetailDialog(
   required int componentId,
   required String bikeName,
 }) {
-  return showDialog<void>(
+  return AdaptiveLayout.showModal<void>(
     context: context,
-    builder: (context) => _ComponentDetailDialog(
+    desktopMaxWidth: 640,
+    desktopMaxHeight: 740,
+    builder: (ctx, isCompact) => _ComponentDetailDialog(
       componentId: componentId,
       bikeName: bikeName,
+      isCompact: isCompact,
     ),
   );
+}
+
+/// Fast 2-tap component picker used by the iOS center `+` quick action dock so
+/// cyclists can log a chain wax or brake service right from anywhere in the app.
+Future<void> showQuickLogServicePickerSheet(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final bikes = ref.read(bikesStreamProvider).value ?? const [];
+  final bikeById = {for (final b in bikes) b.id: b};
+  final allBikeStats = ref.read(allBikeStatsProvider).value ?? const [];
+
+  final activeItems = <(Bike, BikeComponent, double?)>[];
+  for (final bs in allBikeStats) {
+    if (bs.bike.isArchived) continue;
+    for (final compStats in bs.activeComponents) {
+      activeItems.add((bs.bike, compStats.component, compStats.wearFraction));
+    }
+  }
+  activeItems.sort((a, b) => (b.$3 ?? -1).compareTo(a.$3 ?? -1));
+
+  if (activeItems.isEmpty) return;
+
+  final chosen = await AdaptiveLayout.showModal<BikeComponent>(
+    context: context,
+    desktopMaxWidth: 480,
+    builder: (ctx, isCompact) {
+      final scheme = Theme.of(ctx).colorScheme;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Select Component to Service',
+                    style: Theme.of(ctx)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              itemCount: activeItems.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (ctx, i) {
+                final item = activeItems[i];
+                final bike = bikeById[item.$2.bikeId] ?? item.$1;
+                final wear = item.$3;
+                final pctLabel =
+                    wear == null ? null : '${(wear * 100).round()}%';
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.primaryContainer,
+                    child: Icon(
+                      iconForComponentCategory(item.$2.category),
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  title: Text(
+                    item.$2.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text('${bike.name} • ${item.$2.category}'),
+                  trailing: pctLabel == null
+                      ? const Icon(Icons.chevron_right)
+                      : Text(
+                          pctLabel,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: wear! >= 1.0
+                                ? AppTheme.overdueColor
+                                : wear >= 0.8
+                                    ? AppTheme.dueSoonColor
+                                    : AppTheme.healthyColor,
+                          ),
+                        ),
+                  onTap: () => Navigator.of(ctx).pop(item.$2),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  if (chosen != null && context.mounted) {
+    await showLogServiceDialog(context, ref, component: chosen);
+  }
 }
 
 class _ComponentEditorDialog extends ConsumerStatefulWidget {
   const _ComponentEditorDialog({
     required this.bikeId,
     this.existingComponent,
+    required this.isCompact,
   });
 
   final int bikeId;
   final BikeComponent? existingComponent;
+  final bool isCompact;
 
   @override
   ConsumerState<_ComponentEditorDialog> createState() =>
@@ -99,7 +221,8 @@ class _ComponentEditorDialogState
             kComponentCategories.any((c) => c.name == comp.category)
         ? comp.category
         : kComponentCategories.first.name;
-    _installedDate = comp?.installedAt ?? MileageCalculator.startOfDay(DateTime.now());
+    _installedDate =
+        comp?.installedAt ?? MileageCalculator.startOfDay(DateTime.now());
     _nameController = TextEditingController(text: comp?.name ?? '');
     _descriptionController = TextEditingController(text: comp?.description ?? '');
     _initialDistanceController = TextEditingController(
@@ -160,6 +283,7 @@ class _ComponentEditorDialogState
           ? unit.toMeters(intervalVal)
           : null;
 
+      AppHaptics.medium();
       final existing = widget.existingComponent;
       if (existing == null) {
         final newId = await repo.addComponent(
@@ -196,170 +320,165 @@ class _ComponentEditorDialogState
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
     final isEdit = widget.existingComponent != null;
+    final compact = widget.isCompact;
     final dateLabel = DateFormat.yMMMd().format(_installedDate);
 
-    return AlertDialog(
-      title: Text(isEdit ? 'Edit Component' : 'Add Component'),
-      content: SizedBox(
-        width: 520,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _nameController,
-                        autofocus: !isEdit,
-                        decoration: const InputDecoration(
-                          labelText: 'Component Name *',
-                          hintText: 'e.g. Shimano Ultegra 12sp Chain',
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Name is required'
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _category,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Category'),
-                        items: kComponentCategories
-                            .map(
-                              (c) => DropdownMenuItem(
-                                value: c.name,
-                                child: Text(
-                                  c.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() {
-                            _category = v;
-                            if (!_userEditedInterval) {
-                              final preset = findCategoryPreset(v);
-                              final suggested = preset?.suggestedIntervalMeters;
-                              _serviceIntervalController.text = suggested == null
-                                  ? ''
-                                  : unit
-                                      .fromMeters(suggested)
-                                      .toStringAsFixed(0);
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _descriptionController,
-                  decoration: const InputDecoration(
-                    labelText: 'Short Description *',
-                    hintText: 'e.g. Hot-waxed CN-M8100 116 links, quick-link',
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Please include a short description'
-                      : null,
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: _pickInstallDate,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Date Installed *',
-                            suffixIcon: Icon(Icons.calendar_today, size: 18),
-                          ),
-                          child: Text(dateLabel),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _serviceIntervalController,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => _userEditedInterval = true,
-                        decoration: InputDecoration(
-                          labelText: 'Service Interval (${unit.shortLabel})',
-                          hintText: 'Optional (e.g. 2000)',
-                        ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return null;
-                          final n = double.tryParse(v.trim());
-                          if (n == null || n <= 0) return 'Must be > 0';
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _initialDistanceController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Initial / Prior Mileage (${unit.shortLabel})',
-                    hintText: '0.0',
-                    helperText:
-                        'Use if installed with existing miles or pre-Strava history',
-                  ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    final n = double.tryParse(v.trim());
-                    if (n == null || n < 0) return 'Enter a valid number';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes',
-                    hintText: 'Purchase shop, torque spec, wear notes...',
-                  ),
-                ),
-              ],
+    final nameField = TextFormField(
+      controller: _nameController,
+      autofocus: !isEdit && !compact,
+      decoration: const InputDecoration(
+        labelText: 'Component Name *',
+        hintText: 'e.g. Shimano Ultegra 12sp Chain',
+      ),
+      validator: (v) =>
+          (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+    );
+
+    final categoryField = DropdownButtonFormField<String>(
+      initialValue: _category,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Category'),
+      items: kComponentCategories
+          .map(
+            (c) => DropdownMenuItem(
+              value: c.name,
+              child: Text(c.name, overflow: TextOverflow.ellipsis),
             ),
-          ),
+          )
+          .toList(),
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() {
+          _category = v;
+          if (!_userEditedInterval) {
+            final preset = findCategoryPreset(v);
+            final suggested = preset?.suggestedIntervalMeters;
+            _serviceIntervalController.text = suggested == null
+                ? ''
+                : unit.fromMeters(suggested).toStringAsFixed(0);
+          }
+        });
+      },
+    );
+
+    final installDateField = InkWell(
+      onTap: _pickInstallDate,
+      borderRadius: BorderRadius.circular(10),
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          labelText: 'Date Installed *',
+          suffixIcon: Icon(Icons.calendar_today, size: 18),
+        ),
+        child: Text(dateLabel),
+      ),
+    );
+
+    final intervalField = TextFormField(
+      controller: _serviceIntervalController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => _userEditedInterval = true,
+      decoration: InputDecoration(
+        labelText: 'Service Interval (${unit.shortLabel})',
+        hintText: 'Optional (e.g. 2000)',
+      ),
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) return null;
+        final n = double.tryParse(v.trim());
+        if (n == null || n <= 0) return 'Must be > 0';
+        return null;
+      },
+    );
+
+    return AdaptiveModalScaffold(
+      title: isEdit ? 'Edit Component' : 'Add Component',
+      isCompact: compact,
+      primaryLabel: isEdit ? 'Save' : 'Add',
+      primaryEnabled: !_saving,
+      onPrimary: _save,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (compact) ...[
+              nameField,
+              const SizedBox(height: 12),
+              categoryField,
+            ] else
+              Row(
+                children: [
+                  Expanded(flex: 3, child: nameField),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 2, child: categoryField),
+                ],
+              ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(
+                labelText: 'Short Description *',
+                hintText: 'e.g. Hot-waxed CN-M8100 116 links, quick-link',
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Please include a short description'
+                  : null,
+            ),
+            const SizedBox(height: 14),
+            if (compact) ...[
+              installDateField,
+              const SizedBox(height: 12),
+              intervalField,
+            ] else
+              Row(
+                children: [
+                  Expanded(child: installDateField),
+                  const SizedBox(width: 12),
+                  Expanded(child: intervalField),
+                ],
+              ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _initialDistanceController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'Initial / Prior Mileage (${unit.shortLabel})',
+                hintText: '0.0',
+                helperText:
+                    'Use if installed with existing miles or pre-Strava history',
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final n = double.tryParse(v.trim());
+                if (n == null || n < 0) return 'Enter a valid number';
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _notesController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Notes',
+                hintText: 'Purchase shop, torque spec, wear notes...',
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(isEdit ? 'Save Changes' : 'Add Component'),
-        ),
-      ],
     );
   }
 }
 
 class _LogServiceDialog extends ConsumerStatefulWidget {
-  const _LogServiceDialog({required this.component});
+  const _LogServiceDialog({
+    required this.component,
+    required this.isCompact,
+  });
 
   final BikeComponent component;
+  final bool isCompact;
 
   @override
   ConsumerState<_LogServiceDialog> createState() => _LogServiceDialogState();
@@ -394,6 +513,7 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      AppHaptics.medium();
       await ref.read(repositoryProvider).addServiceEvent(
             componentId: widget.component.id,
             servicedAt: _servicedDate,
@@ -408,72 +528,76 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Log Service — ${widget.component.name}'),
-      content: SizedBox(
-        width: 440,
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(10),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Service Date',
-                    suffixIcon: Icon(Icons.calendar_today, size: 18),
-                  ),
-                  child: Text(DateFormat.yMMMd().format(_servicedDate)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _descriptionController,
-                autofocus: true,
-                maxLines: 2,
+    return AdaptiveModalScaffold(
+      title: 'Log Service',
+      isCompact: widget.isCompact,
+      primaryLabel: 'Save',
+      primaryEnabled: !_saving,
+      onPrimary: _save,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.component.name,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: _pickDate,
+              borderRadius: BorderRadius.circular(10),
+              child: InputDecorator(
                 decoration: const InputDecoration(
-                  labelText: 'Service Performed *',
-                  hintText: 'e.g. Re-waxed chain, topped up 60ml sealant, bled rear brake',
+                  labelText: 'Service Date',
+                  suffixIcon: Icon(Icons.calendar_today, size: 18),
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Please describe the service performed'
-                    : null,
+                child: Text(DateFormat.yMMMd().format(_servicedDate)),
               ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reset miles since last service'),
-                subtitle: const Text(
-                  'Turn off for general inspections that should not reset the service counter.',
-                ),
-                value: _resetsCounter,
-                onChanged: (v) => setState(() => _resetsCounter = v),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _descriptionController,
+              autofocus: !widget.isCompact,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Service Performed *',
+                hintText:
+                    'e.g. Re-waxed chain, topped up 60ml sealant, bled rear brake',
               ),
-            ],
-          ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Please describe the service performed'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Reset miles since last service'),
+              subtitle: const Text(
+                'Turn off for general inspections that should not reset the service counter.',
+              ),
+              value: _resetsCounter,
+              onChanged: (v) => setState(() => _resetsCounter = v),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Log Service'),
-        ),
-      ],
     );
   }
 }
 
 class _RetireReplaceDialog extends ConsumerStatefulWidget {
-  const _RetireReplaceDialog({required this.component});
+  const _RetireReplaceDialog({
+    required this.component,
+    required this.isCompact,
+  });
 
   final BikeComponent component;
+  final bool isCompact;
 
   @override
   ConsumerState<_RetireReplaceDialog> createState() =>
@@ -502,9 +626,8 @@ class _RetireReplaceDialogState extends ConsumerState<_RetireReplaceDialog> {
     );
     final interval = widget.component.serviceIntervalMeters;
     _replacementIntervalController = TextEditingController(
-      text: interval == null
-          ? ''
-          : unit.fromMeters(interval).toStringAsFixed(0),
+      text:
+          interval == null ? '' : unit.fromMeters(interval).toStringAsFixed(0),
     );
   }
 
@@ -549,6 +672,7 @@ class _RetireReplaceDialogState extends ConsumerState<_RetireReplaceDialog> {
         );
       }
 
+      AppHaptics.medium();
       await ref.read(repositoryProvider).retireAndOptionallyReplaceComponent(
             componentId: widget.component.id,
             retiredAt: _retiredAt,
@@ -564,100 +688,89 @@ class _RetireReplaceDialogState extends ConsumerState<_RetireReplaceDialog> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
-    return AlertDialog(
-      title: Text('Retire / Swap — ${widget.component.name}'),
-      content: SizedBox(
-        width: 480,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Historical mileage up to the retirement date stays locked on this component.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 14),
-                InkWell(
-                  onTap: _pickRetireDate,
-                  borderRadius: BorderRadius.circular(10),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Date Retired',
-                      suffixIcon: Icon(Icons.calendar_today, size: 18),
-                    ),
-                    child: Text(DateFormat.yMMMd().format(_retiredAt)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _retirementNoteController,
-                  decoration: const InputDecoration(
-                    labelText: 'Retirement Reason (optional)',
-                    hintText: 'e.g. Reached 0.5% chain stretch, sidewall cut',
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Install replacement component now'),
-                  subtitle: const Text(
-                    'Creates a fresh active component starting on the retirement date.',
-                  ),
-                  value: _installReplacement,
-                  onChanged: (v) => setState(() => _installReplacement = v),
-                ),
-                if (_installReplacement) ...[
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _replacementNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Replacement Name *',
-                    ),
-                    validator: (v) => (_installReplacement &&
-                            (v == null || v.trim().isEmpty))
-                        ? 'Required'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _replacementDescController,
-                    decoration: const InputDecoration(
-                      labelText: 'Replacement Short Description *',
-                    ),
-                    validator: (v) => (_installReplacement &&
-                            (v == null || v.trim().isEmpty))
-                        ? 'Required'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _replacementIntervalController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText:
-                          'Replacement Service Interval (${unit.shortLabel})',
-                    ),
-                  ),
-                ],
-              ],
+    return AdaptiveModalScaffold(
+      title: 'Retire / Swap',
+      isCompact: widget.isCompact,
+      primaryLabel: _installReplacement ? 'Swap' : 'Retire',
+      primaryEnabled: !_saving,
+      onPrimary: _submit,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.component.name} — historical mileage up to the retirement date stays locked on this component.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-          ),
+            const SizedBox(height: 14),
+            InkWell(
+              onTap: _pickRetireDate,
+              borderRadius: BorderRadius.circular(10),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Date Retired',
+                  suffixIcon: Icon(Icons.calendar_today, size: 18),
+                ),
+                child: Text(DateFormat.yMMMd().format(_retiredAt)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _retirementNoteController,
+              decoration: const InputDecoration(
+                labelText: 'Retirement Reason (optional)',
+                hintText: 'e.g. Reached 0.5% chain stretch, sidewall cut',
+              ),
+            ),
+            const SizedBox(height: 14),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Install replacement component now'),
+              subtitle: const Text(
+                'Creates a fresh active component starting on the retirement date.',
+              ),
+              value: _installReplacement,
+              onChanged: (v) => setState(() => _installReplacement = v),
+            ),
+            if (_installReplacement) ...[
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _replacementNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Replacement Name *',
+                ),
+                validator: (v) => (_installReplacement &&
+                        (v == null || v.trim().isEmpty))
+                    ? 'Required'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _replacementDescController,
+                decoration: const InputDecoration(
+                  labelText: 'Replacement Short Description *',
+                ),
+                validator: (v) => (_installReplacement &&
+                        (v == null || v.trim().isEmpty))
+                    ? 'Required'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _replacementIntervalController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText:
+                      'Replacement Service Interval (${unit.shortLabel})',
+                ),
+              ),
+            ],
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _submit,
-          child: Text(_installReplacement ? 'Retire & Replace' : 'Retire Component'),
-        ),
-      ],
     );
   }
 }
@@ -666,10 +779,12 @@ class _ComponentDetailDialog extends ConsumerWidget {
   const _ComponentDetailDialog({
     required this.componentId,
     required this.bikeName,
+    required this.isCompact,
   });
 
   final int componentId;
   final String bikeName;
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -687,14 +802,19 @@ class _ComponentDetailDialog extends ConsumerWidget {
     }
 
     if (component == null) {
-      return AlertDialog(
-        title: const Text('Component Removed'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Component Removed'),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
       );
     }
 
@@ -713,266 +833,270 @@ class _ComponentDetailDialog extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final dateFmt = DateFormat.yMMMd();
 
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              ChainringWearGauge(stats: stats, size: 52),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Chip(
-                              label: Text(comp.category),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            MaintenanceStatusPill(
-                              status: stats.status,
-                              isRetired: stats.isRetired,
-                            ),
-                          ],
+                        Chip(
+                          label: Text(comp.category),
+                          visualDensity: VisualDensity.compact,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          comp.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$bikeName • ${comp.description}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        MaintenanceStatusPill(
+                          status: stats.status,
+                          isRetired: stats.isRetired,
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  _MetricPill(
-                    label: 'Total Mileage',
-                    value: unit.format(stats.totalDistanceMeters),
-                  ),
-                  _MetricPill(
-                    label: 'Since Last Service',
-                    value: unit.format(stats.distanceSinceServiceMeters),
-                  ),
-                  _MetricPill(
-                    label: 'Installed',
-                    value: dateFmt.format(comp.installedAt),
-                  ),
-                  if (comp.retiredAt != null)
-                    _MetricPill(
-                      label: 'Retired',
-                      value: dateFmt.format(comp.retiredAt!),
+                    const SizedBox(height: 6),
+                    Text(
+                      comp.name,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                  _MetricPill(
-                    label: 'Last Serviced',
-                    value: stats.lastServicedAt == null
-                        ? 'Never'
-                        : dateFmt.format(stats.lastServicedAt!),
-                  ),
-                ],
-              ),
-              if (stats.serviceIntervalMeters != null && !stats.isRetired) ...[
-                const SizedBox(height: 16),
-                WearProgressBar(stats: stats, unit: unit),
-              ],
-              if (comp.notes.trim().isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    comp.notes,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$bikeName • ${comp.description}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Text(
-                    'Service History (${compServices.length})',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _MetricPill(
+                label: 'Total Mileage',
+                value: unit.format(stats.totalDistanceMeters),
+              ),
+              _MetricPill(
+                label: 'Since Last Service',
+                value: unit.format(stats.distanceSinceServiceMeters),
+              ),
+              _MetricPill(
+                label: 'Installed',
+                value: dateFmt.format(comp.installedAt),
+              ),
+              if (comp.retiredAt != null)
+                _MetricPill(
+                  label: 'Retired',
+                  value: dateFmt.format(comp.retiredAt!),
+                ),
+              _MetricPill(
+                label: 'Last Serviced',
+                value: stats.lastServicedAt == null
+                    ? 'Never'
+                    : dateFmt.format(stats.lastServicedAt!),
+              ),
+            ],
+          ),
+          if (stats.serviceIntervalMeters != null && !stats.isRetired) ...[
+            const SizedBox(height: 14),
+            WearProgressBar(stats: stats, unit: unit),
+          ],
+          if (comp.notes.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                comp.notes,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Service History (${compServices.length})',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (!stats.isRetired)
+                FilledButton.tonalIcon(
+                  onPressed: () => showLogServiceDialog(
+                    context,
+                    ref,
+                    component: comp,
                   ),
-                  const Spacer(),
+                  icon: const Icon(Icons.build_outlined, size: 17),
+                  label: const Text('Log Service'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 80, maxHeight: 240),
+              child: compServices.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No service events logged yet.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: compServices.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final event = compServices[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: event.resetsServiceCounter
+                                ? scheme.primaryContainer
+                                : scheme.surfaceContainerHighest,
+                            child: Icon(
+                              event.resetsServiceCounter
+                                  ? Icons.restart_alt_rounded
+                                  : Icons.visibility_outlined,
+                              size: 17,
+                              color: event.resetsServiceCounter
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          title: Text(event.description),
+                          subtitle: Text(
+                            '${dateFmt.format(event.servicedAt)} • ${event.resetsServiceCounter ? 'Reset counter' : 'Inspection only'}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Delete service event',
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: () => ref
+                                .read(repositoryProvider)
+                                .deleteServiceEvent(event.id),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ),
+          const Divider(height: 20),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.overdueColor,
+                ),
+                onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete Component?'),
+                      content: Text(
+                        'Delete "${comp.name}" and its service history? Rides on $bikeName will not be affected.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.overdueColor,
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true) {
+                    await ref
+                        .read(repositoryProvider)
+                        .deleteComponent(comp.id);
+                    if (context.mounted) Navigator.of(context).pop();
+                  }
+                },
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Delete'),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => showComponentEditorDialog(
+                      context,
+                      ref,
+                      bikeId: comp.bikeId,
+                      existingComponent: comp,
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                    label: const Text('Edit'),
+                  ),
                   if (!stats.isRetired)
-                    FilledButton.tonalIcon(
-                      onPressed: () => showLogServiceDialog(
+                    FilledButton.icon(
+                      onPressed: () => showRetireReplaceDialog(
                         context,
                         ref,
                         component: comp,
                       ),
-                      icon: const Icon(Icons.build_outlined, size: 17),
-                      label: const Text('Log Service'),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: const Text('Retire / Swap'),
+                    )
+                  else
+                    FilledButton.tonalIcon(
+                      onPressed: () => ref
+                          .read(repositoryProvider)
+                          .unretireComponent(comp.id),
+                      icon: const Icon(Icons.undo_rounded, size: 18),
+                      label: const Text('Restore'),
                     ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: compServices.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No service events logged yet.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: compServices.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final event = compServices[index];
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 4,
-                            ),
-                            leading: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: event.resetsServiceCounter
-                                  ? scheme.primaryContainer
-                                  : scheme.surfaceContainerHighest,
-                              child: Icon(
-                                event.resetsServiceCounter
-                                    ? Icons.restart_alt_rounded
-                                    : Icons.visibility_outlined,
-                                size: 17,
-                                color: event.resetsServiceCounter
-                                    ? scheme.onPrimaryContainer
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            title: Text(event.description),
-                            subtitle: Text(
-                              '${dateFmt.format(event.servicedAt)} • ${event.resetsServiceCounter ? 'Reset service counter' : 'Inspection / Note only'}',
-                            ),
-                            trailing: IconButton(
-                              tooltip: 'Delete service event',
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              onPressed: () => ref
-                                  .read(repositoryProvider)
-                                  .deleteServiceEvent(event.id),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              const Divider(height: 24),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.overdueColor,
-                    ),
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Delete Component?'),
-                          content: Text(
-                            'Delete "${comp.name}" and its service history? Rides on $bikeName will not be affected.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.overdueColor,
-                              ),
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Delete'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true) {
-                        await ref
-                            .read(repositoryProvider)
-                            .deleteComponent(comp.id);
-                        if (context.mounted) Navigator.of(context).pop();
-                      }
-                    },
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Delete'),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => showComponentEditorDialog(
-                          context,
-                          ref,
-                          bikeId: comp.bikeId,
-                          existingComponent: comp,
-                        ),
-                        icon: const Icon(Icons.edit_outlined, size: 17),
-                        label: const Text('Edit'),
-                      ),
-                      if (!stats.isRetired)
-                        FilledButton.icon(
-                          onPressed: () => showRetireReplaceDialog(
-                            context,
-                            ref,
-                            component: comp,
-                          ),
-                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                          label: const Text('Retire / Swap'),
-                        )
-                      else
-                        FilledButton.tonalIcon(
-                          onPressed: () => ref
-                              .read(repositoryProvider)
-                              .unretireComponent(comp.id),
-                          icon: const Icon(Icons.undo_rounded, size: 18),
-                          label: const Text('Restore to Active'),
-                        ),
-                    ],
-                  ),
                 ],
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -988,7 +1112,7 @@ class _MetricPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),

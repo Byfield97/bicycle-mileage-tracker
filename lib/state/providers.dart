@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database/app_database.dart';
+import '../data/import/ride_auto_import_coordinator.dart';
+import '../data/import/rwgps_api_service.dart';
+import '../data/import/strava_api_service.dart';
+import '../data/notifications/alert_service.dart';
 import '../data/repositories/tracker_repository.dart';
 import '../data/storage/bike_photo_storage.dart';
 import '../data/sync/cloud_sync_provider.dart';
@@ -13,6 +17,8 @@ import '../domain/services/mileage_calculator.dart';
 
 const String kDistanceUnitPrefKey = 'distance_unit';
 const String kAutoSyncPrefKey = 'auto_sync_on_launch';
+const String kAutoImportIntervalMinKey = 'auto_import_interval_minutes';
+const String kDefaultImportBikeIdKey = 'default_import_bike_id';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -43,6 +49,28 @@ final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
   );
 });
 
+final alertServiceProvider = Provider<AlertService>((ref) {
+  return AlertService();
+});
+
+final stravaApiServiceProvider = Provider<StravaApiService>((ref) {
+  return StravaApiService();
+});
+
+final rwgpsApiServiceProvider = Provider<RwgpsApiService>((ref) {
+  return RwgpsApiService();
+});
+
+final rideAutoImportCoordinatorProvider =
+    Provider<RideAutoImportCoordinator>((ref) {
+  return RideAutoImportCoordinator(
+    repository: ref.watch(repositoryProvider),
+    stravaService: ref.watch(stravaApiServiceProvider),
+    rwgpsService: ref.watch(rwgpsApiServiceProvider),
+    alertService: ref.watch(alertServiceProvider),
+  );
+});
+
 class DistanceUnitNotifier extends Notifier<DistanceUnit> {
   @override
   DistanceUnit build() {
@@ -61,7 +89,7 @@ class DistanceUnitNotifier extends Notifier<DistanceUnit> {
         }
       }
     } catch (_) {
-      // Fall back to default miles if SharedPreferences is unavailable (e.g. tests).
+      // Fall back to default miles in headless tests.
     }
   }
 
@@ -70,9 +98,7 @@ class DistanceUnitNotifier extends Notifier<DistanceUnit> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(kDistanceUnitPrefKey, unit.storageKey);
-    } catch (_) {
-      // Ignore persistence failures in headless tests.
-    }
+    } catch (_) {}
   }
 }
 
@@ -95,9 +121,7 @@ class AutoSyncNotifier extends Notifier<bool> {
       if (saved != null && saved != state) {
         state = saved;
       }
-    } catch (_) {
-      // Ignore in headless tests.
-    }
+    } catch (_) {}
   }
 
   Future<void> setEnabled(bool enabled) async {
@@ -105,15 +129,192 @@ class AutoSyncNotifier extends Notifier<bool> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(kAutoSyncPrefKey, enabled);
-    } catch (_) {
-      // Ignore in headless tests.
-    }
+    } catch (_) {}
   }
 }
 
 final autoSyncEnabledProvider = NotifierProvider<AutoSyncNotifier, bool>(
   AutoSyncNotifier.new,
 );
+
+class AlertsEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(AlertService.prefAlertsEnabledKey);
+      if (saved != null && saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AlertService.prefAlertsEnabledKey, enabled);
+    } catch (_) {}
+  }
+}
+
+final alertsEnabledProvider = NotifierProvider<AlertsEnabledNotifier, bool>(
+  AlertsEnabledNotifier.new,
+);
+
+class DockBadgeEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(AlertService.prefDockBadgeEnabledKey);
+      if (saved != null && saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AlertService.prefDockBadgeEnabledKey, enabled);
+    } catch (_) {}
+  }
+}
+
+final dockBadgeEnabledProvider =
+    NotifierProvider<DockBadgeEnabledNotifier, bool>(
+  DockBadgeEnabledNotifier.new,
+);
+
+/// Percentage (75, 80, 85, or 90) at which a component is flagged "Due Soon".
+class DueSoonThresholdPctNotifier extends Notifier<int> {
+  @override
+  int build() {
+    _load();
+    return 80;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt(AlertService.prefDueSoonThresholdPctKey);
+      if (saved != null && saved >= 50 && saved < 100 && saved != state) {
+        state = saved;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setPercent(int pct) async {
+    state = pct;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(AlertService.prefDueSoonThresholdPctKey, pct);
+    } catch (_) {}
+  }
+}
+
+final dueSoonThresholdPctProvider =
+    NotifierProvider<DueSoonThresholdPctNotifier, int>(
+  DueSoonThresholdPctNotifier.new,
+);
+
+/// Auto-import polling interval in minutes:
+/// `-1` = Off, `0` = On Launch Only, `15` / `30` / `60` = On Launch + Periodic.
+class AutoImportIntervalNotifier extends Notifier<int> {
+  @override
+  int build() {
+    _load();
+    return 30;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt(kAutoImportIntervalMinKey);
+      if (saved != null && saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setMinutes(int minutes) async {
+    state = minutes;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(kAutoImportIntervalMinKey, minutes);
+    } catch (_) {}
+  }
+}
+
+final autoImportIntervalMinutesProvider =
+    NotifierProvider<AutoImportIntervalNotifier, int>(
+  AutoImportIntervalNotifier.new,
+);
+
+class DefaultImportBikeIdNotifier extends Notifier<int?> {
+  @override
+  int? build() {
+    _load();
+    return null;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt(kDefaultImportBikeIdKey);
+      if (saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setBikeId(int? bikeId) async {
+    state = bikeId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (bikeId == null) {
+        await prefs.remove(kDefaultImportBikeIdKey);
+      } else {
+        await prefs.setInt(kDefaultImportBikeIdKey, bikeId);
+      }
+    } catch (_) {}
+  }
+}
+
+final defaultImportBikeIdProvider =
+    NotifierProvider<DefaultImportBikeIdNotifier, int?>(
+  DefaultImportBikeIdNotifier.new,
+);
+
+/// Incremented whenever Strava or Ride with GPS connection state changes so
+/// listeners (Dashboard Sync button, AppShell periodic timer) refresh cleanly.
+class RideImporterRevisionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final rideImporterRevisionProvider =
+    NotifierProvider<RideImporterRevisionNotifier, int>(
+  RideImporterRevisionNotifier.new,
+);
+
+final hasConnectedRideImporterProvider = FutureProvider<bool>((ref) async {
+  ref.watch(rideImporterRevisionProvider);
+  try {
+    final strava = await ref.watch(stravaApiServiceProvider).getStatus();
+    if (strava.isConnected) return true;
+    final rwgps = await ref.watch(rwgpsApiServiceProvider).getStatus();
+    return rwgps.isConnected;
+  } catch (_) {
+    return false;
+  }
+});
 
 class NavIndexNotifier extends Notifier<int> {
   @override
@@ -162,6 +363,7 @@ final allBikeStatsProvider = Provider<AsyncValue<List<BikeMileageStats>>>((ref) 
   final componentsAsync = ref.watch(componentsStreamProvider);
   final servicesAsync = ref.watch(serviceEventsStreamProvider);
   final ridesAsync = ref.watch(ridesStreamProvider);
+  final dueSoonThreshold = ref.watch(dueSoonThresholdPctProvider) / 100.0;
 
   if (bikesAsync.isLoading ||
       componentsAsync.isLoading ||
@@ -195,6 +397,7 @@ final allBikeStatsProvider = Provider<AsyncValue<List<BikeMileageStats>>>((ref) 
           allRides: rides,
           allComponents: components,
           allServiceEvents: services,
+          dueSoonThreshold: dueSoonThreshold,
         ),
       )
       .toList()

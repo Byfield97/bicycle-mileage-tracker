@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/models/mileage_stats.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
 import 'cycling_visuals.dart';
+import 'liquid_glass.dart';
 
 /// 1:1 Flutter vector port of the Mac BikeBar bicycle silhouettes and
 /// Cargo & Companions (Classic, Road Bike, MTB, Long-Tail Cargo,
@@ -863,15 +865,11 @@ class BikeBarBlueprintCard extends StatelessWidget {
             Positioned(
               left: 12,
               top: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.16),
-                  ),
-                ),
+              child: LiquidGlassPill(
+                tintColor: const Color(0xFF0A141A),
+                tintOpacity: 0.45,
+                blurSigma: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -899,16 +897,15 @@ class BikeBarBlueprintCard extends StatelessWidget {
             Positioned(
               right: 12,
               top: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              child: LiquidGlassPill(
+                tintColor: Colors.white,
+                tintOpacity: 0.10,
+                blurSigma: 10,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                 child: Text(
                   style.displayName,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.72),
+                    color: Colors.white.withValues(alpha: 0.84),
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1030,6 +1027,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCompact = AdaptiveLayout.isCompact(context);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -1100,9 +1098,11 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                   ),
                   if (components.isNotEmpty)
                     Text(
-                      'Click a pin to inspect component',
+                      isCompact
+                          ? 'Tap a pin or pill below to inspect'
+                          : 'Click a pin to inspect component',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
+                        color: Colors.white.withValues(alpha: 0.58),
                         fontSize: 11,
                       ),
                     ),
@@ -1110,10 +1110,10 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
               ),
             ),
             SizedBox(
-              height: 168,
+              height: isCompact ? 156 : 168,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  const padH = 36.0;
+                  final padH = isCompact ? 24.0 : 36.0;
                   const padV = 14.0;
                   final availW = math.max(120.0, constraints.maxWidth - padH * 2);
                   final availH = math.max(80.0, constraints.maxHeight - padV * 2);
@@ -1163,10 +1163,12 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                             14.0;
                         final jitterY = dupIdx > 0 ? -10.0 : 0.0;
 
+                        final pinTouch = isCompact ? 30.0 : 22.0;
+                        final pinVisual = isCompact ? 24.0 : 22.0;
                         final px = (leftOrigin + norm.dx * drawnW + jitterX)
                             .clamp(16.0, constraints.maxWidth - 28.0);
                         final py = (topOrigin + norm.dy * drawnH + jitterY)
-                            .clamp(10.0, constraints.maxHeight - 28.0);
+                            .clamp(12.0, constraints.maxHeight - 28.0);
 
                         final pinColor =
                             AppTheme.statusColor(compStats.status, scheme);
@@ -1175,37 +1177,46 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                             : ' (${(compStats.wearFraction! * 100).round()}%)';
 
                         return Positioned(
-                          left: px - 11,
-                          top: py - 11,
+                          left: px - pinTouch / 2,
+                          top: py - pinTouch / 2,
                           child: Tooltip(
                             message:
                                 '${compStats.component.name}$pct\n${compStats.component.category} • ${unit.format(compStats.totalDistanceMeters)}',
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: () => onSelectComponent(compStats),
-                              child: Container(
-                                width: 22,
-                                height: 22,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: pinColor,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: pinColor.withValues(alpha: 0.65),
-                                      blurRadius: 8,
+                              onTap: () {
+                                AppHaptics.selection();
+                                onSelectComponent(compStats);
+                              },
+                              child: SizedBox(
+                                width: pinTouch,
+                                height: pinTouch,
+                                child: Center(
+                                  child: Container(
+                                    width: pinVisual,
+                                    height: pinVisual,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: pinColor,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: pinColor.withValues(alpha: 0.65),
+                                          blurRadius: 8,
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  iconForComponentCategory(
-                                    compStats.component.category,
+                                    child: Icon(
+                                      iconForComponentCategory(
+                                        compStats.component.category,
+                                      ),
+                                      size: isCompact ? 12.5 : 11.5,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                  size: 11.5,
-                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -1217,8 +1228,109 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                 },
               ),
             ),
+            if (isCompact && components.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < components.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        _DiagramPinLegendPill(
+                          stats: components[i],
+                          onTap: () {
+                            AppHaptics.selection();
+                            onSelectComponent(components[i]);
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DiagramPinLegendPill extends StatelessWidget {
+  const _DiagramPinLegendPill({
+    required this.stats,
+    required this.onTap,
+  });
+
+  final ComponentMileageStats stats;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = AppTheme.statusColor(stats.status, scheme);
+    final pct = stats.wearFraction == null
+        ? null
+        : '${(stats.wearFraction! * 100).round()}%';
+
+    return LiquidGlassPill(
+      onTap: onTap,
+      tintColor: color,
+      tintOpacity: 0.18,
+      blurSigma: 12,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.7),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 130),
+            child: Text(
+              stats.component.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (pct != null) ...[
+            const SizedBox(width: 5),
+            Text(
+              pct,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -10,8 +10,10 @@ import '../../data/repositories/tracker_repository.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/services/strava_csv_parser.dart';
 import '../../state/providers.dart';
+import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cycling_visuals.dart';
+import '../widgets/liquid_glass.dart';
 
 enum _MappingMode { existingBike, createNewBike, skip }
 
@@ -47,14 +49,26 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
   ImportCommitResult? _commitResult;
 
   Future<void> _pickFile() async {
-    const csvTypeGroup = XTypeGroup(
-      label: 'Strava CSV',
-      extensions: ['csv'],
-    );
-    final file = await openFile(acceptedTypeGroups: [csvTypeGroup]);
-    if (file == null) return;
-    final content = await file.readAsString();
-    await _processCsvContent(file.name, content);
+    try {
+      const csvTypeGroup = XTypeGroup(
+        label: 'Strava CSV',
+        extensions: ['csv'],
+        uniformTypeIdentifiers: [
+          'public.comma-separated-values-text',
+          'public.delimited-values-text',
+          'public.plain-text',
+          'public.text',
+        ],
+      );
+      final file = await openFile(acceptedTypeGroups: [csvTypeGroup]);
+      if (file == null) return;
+      final content = await file.readAsString();
+      await _processCsvContent(file.name, content);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not open file: $e');
+      }
+    }
   }
 
   Future<void> _handleDrop(DropDoneDetails details) async {
@@ -253,38 +267,44 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
     final unit = ref.watch(distanceUnitProvider);
     final bikes = ref.watch(bikesStreamProvider).value ?? const [];
     final scheme = Theme.of(context).colorScheme;
+    final isCompact = AdaptiveLayout.isCompact(context);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: isCompact
+          ? const EdgeInsets.fromLTRB(16, 14, 16, 112)
+          : const EdgeInsets.all(24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 980),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Import Strava CSV',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Import activities.csv from your Strava account export. Duplicate rides are skipped automatically.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Import Strava CSV',
+                        style: (isCompact
+                                ? Theme.of(context).textTheme.headlineSmall
+                                : Theme.of(context).textTheme.headlineMedium)
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Import activities.csv from your Strava account export. Duplicate rides are skipped automatically.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
                   ),
                   if (_parseResult != null || _commitResult != null)
                     OutlinedButton.icon(
@@ -347,6 +367,9 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
   }
 
   Widget _buildFilePickerStep(BuildContext context, ColorScheme scheme) {
+    final isCompact = AdaptiveLayout.isCompact(context);
+    final useFilesCopy = AdaptiveLayout.isMobilePlatform || isCompact;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -383,9 +406,9 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 52,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 20 : 32,
+                      vertical: isCompact ? 34 : 52,
                     ),
                     child: Center(
                       child: Column(
@@ -401,8 +424,10 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                                     .withValues(alpha: 0.35),
                               ),
                             ),
-                            child: const Icon(
-                              Icons.file_upload_outlined,
+                            child: Icon(
+                              useFilesCopy
+                                  ? Icons.folder_open_rounded
+                                  : Icons.file_upload_outlined,
                               size: 36,
                               color: AppTheme.stravaOrange,
                             ),
@@ -411,7 +436,10 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                           Text(
                             _isDragging
                                 ? 'Drop activities.csv here'
-                                : 'Drop your Strava activities.csv here',
+                                : useFilesCopy
+                                    ? 'Import from Apple Files'
+                                    : 'Drop your Strava activities.csv here',
+                            textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
                                 .titleLarge
@@ -419,7 +447,10 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Or browse for a .csv file exported from Strava.',
+                            useFilesCopy
+                                ? 'Select activities.csv from iCloud Drive, Downloads, or On My iPhone.'
+                                : 'Or browse for a .csv file exported from Strava.',
+                            textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyMedium
@@ -433,7 +464,11 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                             ),
                             onPressed: _pickFile,
                             icon: const Icon(Icons.folder_open_outlined),
-                            label: const Text('Select activities.csv'),
+                            label: Text(
+                              useFilesCopy
+                                  ? 'Browse Files for activities.csv'
+                                  : 'Select activities.csv',
+                            ),
                           ),
                         ],
                       ),
@@ -459,10 +494,14 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
-                  '2. Click "Get Started" → "Request Your Archive" and unzip the downloaded email link.\n'
-                  '3. Drop the "activities.csv" file above. Cycling activities are automatically filtered, duplicate Distance columns are resolved, and previously imported rides are skipped.',
+                Text(
+                  useFilesCopy
+                      ? '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
+                          '2. Download the archive zip to Apple Files and tap it once to unzip.\n'
+                          '3. Tap "Browse Files" above and pick "activities.csv". Cycling rides are filtered automatically and duplicates are skipped.'
+                      : '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
+                          '2. Click "Get Started" → "Request Your Archive" and unzip the downloaded email link.\n'
+                          '3. Drop the "activities.csv" file above. Cycling activities are automatically filtered, duplicate Distance columns are resolved, and previously imported rides are skipped.',
                 ),
               ],
             ),
@@ -479,61 +518,81 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
     DistanceUnit displayUnit,
   ) {
     final result = _parseResult!;
+    final isCompact = AdaptiveLayout.isCompact(context);
     final gearGroups = result.buildGearSummaries();
     final readyToImportCount = result.newActivities.where((act) {
       final decision = _gearDecisions[act.gearName];
       return decision != null && decision.mode != _MappingMode.skip;
     }).length;
 
+    final unitDropdown = DropdownButtonFormField<CsvDistanceUnit>(
+      initialValue: _selectedCsvUnit,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'CSV Distance Column Unit',
+        isDense: true,
+      ),
+      items: CsvDistanceUnit.values
+          .map(
+            (u) => DropdownMenuItem(
+              value: u,
+              child: Text(
+                u.label,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (v) {
+        if (v != null) setState(() => _selectedCsvUnit = v);
+      },
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isCompact ? 16 : 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.description_outlined),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _fileName ?? 'activities.csv',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 210,
-                      child: DropdownButtonFormField<CsvDistanceUnit>(
-                        initialValue: _selectedCsvUnit,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'CSV Distance Column Unit',
-                          isDense: true,
+                if (isCompact) ...[
+                  Row(
+                    children: [
+                      const Icon(Icons.description_outlined),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _fileName ?? 'activities.csv',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        items: CsvDistanceUnit.values
-                            .map(
-                              (u) => DropdownMenuItem(
-                                value: u,
-                                child: Text(
-                                  u.label,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _selectedCsvUnit = v);
-                        },
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  unitDropdown,
+                ] else
+                  Row(
+                    children: [
+                      const Icon(Icons.description_outlined),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _fileName ?? 'activities.csv',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      SizedBox(width: 210, child: unitDropdown),
+                    ],
+                  ),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
@@ -602,69 +661,104 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                 final decision = _gearDecisions[group.gearKey]!;
                 final groupMeters = group.totalMeters(_selectedCsvUnit);
 
+                final gearInfo = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      group.displayLabel,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${group.newRideCount} new ride${group.newRideCount == 1 ? '' : 's'} (${displayUnit.format(groupMeters)})'
+                      '${group.duplicateRideCount > 0 ? ' • ${group.duplicateRideCount} already imported' : ''}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)
+                          .merge(kTabularFigures),
+                    ),
+                  ],
+                );
+
+                final Widget modeSegment = isCompact
+                    ? LiquidGlassSegmentedControl<_MappingMode>(
+                        segments: [
+                          LiquidGlassSegment(
+                            value: _MappingMode.existingBike,
+                            label: 'Existing',
+                            enabled: existingBikes.isNotEmpty,
+                          ),
+                          const LiquidGlassSegment(
+                            value: _MappingMode.createNewBike,
+                            label: 'Create New',
+                          ),
+                          const LiquidGlassSegment(
+                            value: _MappingMode.skip,
+                            label: 'Skip',
+                          ),
+                        ],
+                        selected: decision.mode,
+                        onChanged: (mode) {
+                          setState(() {
+                            decision.mode = mode;
+                            if (decision.mode == _MappingMode.existingBike &&
+                                decision.existingBikeId == null &&
+                                existingBikes.isNotEmpty) {
+                              decision.existingBikeId = existingBikes.first.id;
+                            }
+                          });
+                        },
+                      )
+                    : SegmentedButton<_MappingMode>(
+                        segments: [
+                          ButtonSegment(
+                            value: _MappingMode.existingBike,
+                            label: const Text('Existing'),
+                            enabled: existingBikes.isNotEmpty,
+                          ),
+                          const ButtonSegment(
+                            value: _MappingMode.createNewBike,
+                            label: Text('Create New'),
+                          ),
+                          const ButtonSegment(
+                            value: _MappingMode.skip,
+                            label: Text('Skip'),
+                          ),
+                        ],
+                        selected: {decision.mode},
+                        onSelectionChanged: (sel) {
+                          setState(() {
+                            decision.mode = sel.first;
+                            if (decision.mode == _MappingMode.existingBike &&
+                                decision.existingBikeId == null &&
+                                existingBikes.isNotEmpty) {
+                              decision.existingBikeId = existingBikes.first.id;
+                            }
+                          });
+                        },
+                      );
+
                 return Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  group.displayLabel,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${group.newRideCount} new ride${group.newRideCount == 1 ? '' : 's'} (${displayUnit.format(groupMeters)})'
-                                  '${group.duplicateRideCount > 0 ? ' • ${group.duplicateRideCount} already imported' : ''}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: scheme.onSurfaceVariant)
-                                      .merge(kTabularFigures),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          SegmentedButton<_MappingMode>(
-                            segments: [
-                              ButtonSegment(
-                                value: _MappingMode.existingBike,
-                                label: const Text('Existing'),
-                                enabled: existingBikes.isNotEmpty,
-                              ),
-                              const ButtonSegment(
-                                value: _MappingMode.createNewBike,
-                                label: Text('Create New'),
-                              ),
-                              const ButtonSegment(
-                                value: _MappingMode.skip,
-                                label: Text('Skip'),
-                              ),
-                            ],
-                            selected: {decision.mode},
-                            onSelectionChanged: (sel) {
-                              setState(() {
-                                decision.mode = sel.first;
-                                if (decision.mode == _MappingMode.existingBike &&
-                                    decision.existingBikeId == null &&
-                                    existingBikes.isNotEmpty) {
-                                  decision.existingBikeId =
-                                      existingBikes.first.id;
-                                }
-                              });
-                            },
-                          ),
-                        ],
-                      ),
+                      if (isCompact) ...[
+                        gearInfo,
+                        const SizedBox(height: 10),
+                        modeSegment,
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: gearInfo),
+                            const SizedBox(width: 12),
+                            modeSegment,
+                          ],
+                        ),
                       if (decision.mode == _MappingMode.existingBike &&
                           existingBikes.isNotEmpty) ...[
                         const SizedBox(height: 12),

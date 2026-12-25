@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
@@ -12,6 +13,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     MacICloudSyncBridge.register(with: flutterViewController.engine.binaryMessenger)
+    MacNotificationsBridge.register(with: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
     self.title = "Bicycle Mileage Tracker"
@@ -269,5 +271,96 @@ final class MacICloudSyncBridge {
     }
     if let err = coordinatorError { throw err }
     if let err = innerError { throw err }
+  }
+}
+
+/// Zero-dependency native macOS notification & Dock badge bridge using Apple's
+/// built-in UserNotifications framework.
+final class MacNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
+  private static var shared: MacNotificationsBridge?
+
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.bicycletracker/notifications",
+      binaryMessenger: messenger
+    )
+    let bridge = MacNotificationsBridge()
+    shared = bridge
+    if Bundle.main.bundleIdentifier != nil {
+      UNUserNotificationCenter.current().delegate = bridge
+    }
+    channel.setMethodCallHandler { call, result in
+      bridge.handle(call: call, result: result)
+    }
+  }
+
+  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+
+    switch call.method {
+    case "requestPermission":
+      guard Bundle.main.bundleIdentifier != nil else {
+        result(false)
+        return
+      }
+      UNUserNotificationCenter.current().requestAuthorization(
+        options: [.alert, .sound, .badge]
+      ) { granted, _ in
+        DispatchQueue.main.async {
+          result(granted)
+        }
+      }
+
+    case "showNotification":
+      guard Bundle.main.bundleIdentifier != nil else {
+        result(nil)
+        return
+      }
+      let id = (args["id"] as? String) ?? UUID().uuidString
+      let title = (args["title"] as? String) ?? "Bicycle Mileage Tracker"
+      let subtitle = (args["subtitle"] as? String) ?? ""
+      let body = (args["body"] as? String) ?? ""
+
+      let content = UNMutableNotificationContent()
+      content.title = title
+      if !subtitle.isEmpty {
+        content.subtitle = subtitle
+      }
+      content.body = body
+      content.sound = .default
+
+      let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+      UNUserNotificationCenter.current().add(request) { error in
+        DispatchQueue.main.async {
+          if let error = error {
+            result(FlutterError(code: "NOTIF_ERR", message: error.localizedDescription, details: nil))
+          } else {
+            result(nil)
+          }
+        }
+      }
+
+    case "setDockBadge":
+      let count = (args["count"] as? Int) ?? 0
+      DispatchQueue.main.async {
+        NSApplication.shared.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+        result(nil)
+      }
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if #available(macOS 11.0, *) {
+      completionHandler([.banner, .sound, .list])
+    } else {
+      completionHandler([.alert, .sound])
+    }
   }
 }
