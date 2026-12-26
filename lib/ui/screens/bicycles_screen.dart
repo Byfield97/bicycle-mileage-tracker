@@ -44,6 +44,7 @@ class _MobileBikeDetailRoute extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bikes = ref.watch(bikesStreamProvider).value ?? const <Bike>[];
+    final isFavorite = ref.watch(favoriteBikeIdProvider) == bikeId;
     String title = 'Bicycle Detail';
     for (final b in bikes) {
       if (b.id == bikeId) {
@@ -62,6 +63,34 @@ class _MobileBikeDetailRoute extends ConsumerWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          IconButton(
+            tooltip: isFavorite
+                ? 'Remove favorite bike'
+                : 'Set as favorite bike (App Icon)',
+            onPressed: () async {
+              AppHaptics.selection();
+              await ref
+                  .read(favoriteBikeIdProvider.notifier)
+                  .toggleBike(bikeId);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    isFavorite
+                        ? 'Removed $title as favorite bike.'
+                        : 'Set $title as your favorite bike.',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+            icon: Icon(
+              isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: isFavorite ? const Color(0xFFF59E0B) : null,
+            ),
+          ),
+        ],
       ),
       body: BikeDetailPane(bikeId: bikeId),
     );
@@ -228,6 +257,7 @@ class _BikeListPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(distanceUnitProvider);
+    final favoriteBikeId = ref.watch(favoriteBikeIdProvider);
     final scheme = Theme.of(context).colorScheme;
     final apple = AppleColors.of(context);
     final isCompact = AdaptiveLayout.isCompact(context);
@@ -364,6 +394,18 @@ class _BikeListPane extends ConsumerWidget {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
+                                    if (bs.bike.id == favoriteBikeId)
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 5),
+                                        child: Tooltip(
+                                          message: 'Favorite bike (App Icon)',
+                                          child: Icon(
+                                            Icons.star_rounded,
+                                            size: 15,
+                                            color: Color(0xFFF59E0B),
+                                          ),
+                                        ),
+                                      ),
                                     if (bs.bike.isArchived)
                                       const Padding(
                                         padding: EdgeInsets.only(left: 6),
@@ -508,6 +550,9 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
     );
     if (confirmed == true) {
       await ref.read(repositoryProvider).deleteBike(bike.id);
+      if (ref.read(favoriteBikeIdProvider) == bike.id) {
+        await ref.read(favoriteBikeIdProvider.notifier).setBikeId(null);
+      }
       ref.read(selectedBikeIdProvider.notifier).select(null);
     }
   }
@@ -515,6 +560,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
+    final favoriteBikeId = ref.watch(favoriteBikeIdProvider);
     final allBikeStats = ref.watch(allBikeStatsProvider).value ?? const [];
     final allRides = ref.watch(ridesStreamProvider).value ?? const [];
 
@@ -531,6 +577,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
     }
 
     final bike = stats.bike;
+    final isFavorite = favoriteBikeId == bike.id;
     final bikeAccent = colorFromHex(bike.accentColorHex);
     final bikeRides = allRides.where((r) => r.bikeId == bike.id).toList();
     DateTime? firstRideDate;
@@ -638,10 +685,46 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                   ],
                 ),
               ),
+              if (!isCompact)
+                IconButton(
+                  tooltip: isFavorite
+                      ? 'Remove favorite bike'
+                      : 'Set as favorite bike (App Icon)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    AppHaptics.selection();
+                    await ref
+                        .read(favoriteBikeIdProvider.notifier)
+                        .toggleBike(bike.id);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          isFavorite
+                              ? 'Removed ${bike.name} as favorite bike.'
+                              : 'Set ${bike.name} as your favorite bike.',
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    isFavorite
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: isFavorite
+                        ? const Color(0xFFF59E0B)
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
               PopupMenuButton<String>(
                 tooltip: 'Bicycle actions',
                 onSelected: (action) async {
                   switch (action) {
+                    case 'favorite':
+                      await ref
+                          .read(favoriteBikeIdProvider.notifier)
+                          .toggleBike(bike.id);
                     case 'edit':
                       await showBikeEditorDialog(
                         context,
@@ -674,6 +757,23 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                   }
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'favorite',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(
+                        isFavorite
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: isFavorite ? const Color(0xFFF59E0B) : null,
+                      ),
+                      title: Text(
+                        isFavorite
+                            ? 'Remove Favorite Bike'
+                            : 'Set as Favorite Bike',
+                      ),
+                    ),
+                  ),
                   const PopupMenuItem(
                     value: 'edit',
                     child: ListTile(

@@ -14,6 +14,7 @@ import '../screens/rides_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/strava_import_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/bicycle_app_icon.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/component_dialogs.dart';
 import '../widgets/ride_dialogs.dart';
@@ -38,11 +39,34 @@ class _AppShellState extends ConsumerState<AppShell> {
   bool _didAttemptStartupSync = false;
   bool _rideImportInFlight = false;
   Timer? _autoImportTimer;
+  AppIconConfig? _lastAppliedDockIcon;
 
   @override
   void initState() {
     super.initState();
     Future<void>.microtask(_runStartupAutoSyncIfConfigured);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _syncMacDockIcon(ref.read(resolvedAppIconConfigProvider));
+      }
+    });
+  }
+
+  void _syncMacDockIcon(AppIconConfig config) {
+    if (!AppTheme.hasNativeVibrancy) return;
+    if (_lastAppliedDockIcon == config) return;
+    _lastAppliedDockIcon = config;
+    unawaited(
+      renderAppIconPngBytes(
+        style: config.style,
+        companion: config.companion,
+        backgroundColor: config.backgroundColor,
+        pixelSize: 512,
+        fullBleed: false,
+      )
+          .then((bytes) => MacWindowChannel.setAppIcon(bytes))
+          .then<void>((_) {}, onError: (_) {}),
+    );
   }
 
   @override
@@ -152,6 +176,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AppIconConfig>(resolvedAppIconConfigProvider, (_, next) {
+      _syncMacDockIcon(next);
+    });
     ref.listen<int>(autoImportIntervalMinutesProvider, (_, _) {
       unawaited(_configureAutoImportSchedule());
     });

@@ -19,6 +19,7 @@ import '../adaptive/adaptive_layout.dart';
 import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/accent_color_picker.dart';
+import '../widgets/bicycle_app_icon.dart';
 import '../widgets/liquid_glass.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -618,6 +619,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref
           .read(alertServiceProvider)
           .syncDockBadge(alertCount: 0, dockBadgeEnabled: false);
+      await ref.read(favoriteBikeIdProvider.notifier).setBikeId(null);
       ref.read(selectedBikeIdProvider.notifier).select(null);
       _showSnack('All local user data and bike photos have been deleted.');
     } catch (e) {
@@ -650,6 +652,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final apple = AppleColors.of(context);
     final customAccent = ref.watch(customAppAccentColorProvider);
     final systemAccent = ref.watch(systemAccentColorProvider);
+    final favoriteBikeId = ref.watch(favoriteBikeIdProvider);
+    final appIconBikeMode = ref.watch(appIconBikeModeProvider);
+    final appIconColorMode = ref.watch(appIconColorModeProvider);
+    final appIconConfig = ref.watch(resolvedAppIconConfigProvider);
+    final effectiveFavoriteBikeId =
+        bikes.any((b) => b.id == favoriteBikeId) ? favoriteBikeId : null;
+    final favoriteBikeHasCustomColor = bikes.any(
+      (b) =>
+          b.id == effectiveFavoriteBikeId &&
+          colorFromHex(b.accentColorHex) != null,
+    );
     final rowPad = EdgeInsets.symmetric(
       horizontal: isCompact ? 16 : 14,
       vertical: isCompact ? 12 : 11,
@@ -671,11 +684,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 if (isCompact) const LargeTitleHeader(title: 'Settings'),
 
-                // Appearance — Custom App Accent Color
+                // Appearance — Custom App Accent Color & Dynamic App Icon
                 GroupedSection(
                   header: 'Appearance',
-                  footer:
-                      'Follows macOS Light & Dark appearance automatically. Choose a custom accent color or follow your macOS System Settings accent.',
+                  footer: Platform.isMacOS
+                      ? 'Follows macOS Light & Dark appearance automatically. Your customized bicycle icon updates the macOS Dock live while the app is running.'
+                      : 'Follows Light & Dark appearance automatically. Choose a custom accent color and preview your favorite bicycle icon.',
                   children: [
                     Padding(
                       padding: rowPad,
@@ -722,6 +736,236 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .read(customAppAccentColorProvider.notifier)
                                 .setColor(color),
                           ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: rowPad,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              BicycleAppIconWidget(
+                                style: appIconConfig.style,
+                                companion: appIconConfig.companion,
+                                backgroundColor: appIconConfig.backgroundColor,
+                                size: isCompact ? 56 : 62,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'App Icon',
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 16 : 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: apple.label,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      appIconBikeMode ==
+                                                  AppIconBikeMode
+                                                      .favoriteBike &&
+                                              appIconConfig.favoriteBikeName !=
+                                                  null
+                                          ? 'Showing ${appIconConfig.favoriteBikeName} (${appIconConfig.style.displayName})'
+                                          : 'Showing Default Road Bike silhouette',
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 12.5 : 11.5,
+                                        color: apple.secondaryLabel,
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: isCompact ? double.infinity : 320,
+                            child: DropdownButtonFormField<int?>(
+                              key: ValueKey(
+                                'fav_bike_$effectiveFavoriteBikeId',
+                              ),
+                              initialValue: effectiveFavoriteBikeId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Favorite Bike (App Icon)',
+                                prefixIcon: Icon(
+                                  Icons.star_rounded,
+                                  size: 18,
+                                  color: Color(0xFFF59E0B),
+                                ),
+                                isDense: true,
+                              ),
+                              items: [
+                                const DropdownMenuItem<int?>(
+                                  value: null,
+                                  child: Text(
+                                    'None (Default Road Bike)',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                ...bikes.map(
+                                  (b) => DropdownMenuItem<int?>(
+                                    value: b.id,
+                                    child: Text(
+                                      b.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (bikeId) => ref
+                                  .read(favoriteBikeIdProvider.notifier)
+                                  .setBikeId(bikeId),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (isCompact) ...[
+                            Text(
+                              'Bicycle Silhouette',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: apple.secondaryLabel,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            LiquidGlassSegmentedControl<AppIconBikeMode>(
+                              segments: const [
+                                LiquidGlassSegment(
+                                  value: AppIconBikeMode.favoriteBike,
+                                  label: 'Favorite Bike',
+                                ),
+                                LiquidGlassSegment(
+                                  value: AppIconBikeMode.defaultBike,
+                                  label: 'Default Road',
+                                ),
+                              ],
+                              selected: appIconBikeMode,
+                              onChanged: (mode) => ref
+                                  .read(appIconBikeModeProvider.notifier)
+                                  .setMode(mode),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Icon Background',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: apple.secondaryLabel,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            LiquidGlassSegmentedControl<AppIconColorMode>(
+                              segments: const [
+                                LiquidGlassSegment(
+                                  value: AppIconColorMode.appAccent,
+                                  label: 'App Accent',
+                                ),
+                                LiquidGlassSegment(
+                                  value: AppIconColorMode.favoriteBikeColor,
+                                  label: 'Bike Color',
+                                ),
+                                LiquidGlassSegment(
+                                  value: AppIconColorMode.defaultBlue,
+                                  label: 'Blue',
+                                ),
+                              ],
+                              selected: appIconColorMode,
+                              onChanged: (mode) => ref
+                                  .read(appIconColorModeProvider.notifier)
+                                  .setMode(mode),
+                            ),
+                          ] else ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Bicycle Silhouette',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: apple.label,
+                                    ),
+                                  ),
+                                ),
+                                SegmentedButton<AppIconBikeMode>(
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: AppIconBikeMode.favoriteBike,
+                                      label: Text('Favorite Bike'),
+                                    ),
+                                    ButtonSegment(
+                                      value: AppIconBikeMode.defaultBike,
+                                      label: Text('Default Road'),
+                                    ),
+                                  ],
+                                  selected: {appIconBikeMode},
+                                  onSelectionChanged: (sel) => ref
+                                      .read(appIconBikeModeProvider.notifier)
+                                      .setMode(sel.first),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Icon Background',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: apple.label,
+                                    ),
+                                  ),
+                                ),
+                                SegmentedButton<AppIconColorMode>(
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: AppIconColorMode.appAccent,
+                                      label: Text('App Accent'),
+                                    ),
+                                    ButtonSegment(
+                                      value:
+                                          AppIconColorMode.favoriteBikeColor,
+                                      label: Text('Bike Color'),
+                                    ),
+                                    ButtonSegment(
+                                      value: AppIconColorMode.defaultBlue,
+                                      label: Text('Blue'),
+                                    ),
+                                  ],
+                                  selected: {appIconColorMode},
+                                  onSelectionChanged: (sel) => ref
+                                      .read(appIconColorModeProvider.notifier)
+                                      .setMode(sel.first),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (appIconColorMode ==
+                                  AppIconColorMode.favoriteBikeColor &&
+                              !favoriteBikeHasCustomColor) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              effectiveFavoriteBikeId == null
+                                  ? 'Pick a Favorite Bike above (or star one in Bicycles) with a custom color to match it—falling back to your App Accent.'
+                                  : 'Your favorite bike has no custom color set yet—falling back to your App Accent.',
+                              style: TextStyle(
+                                fontSize: isCompact ? 12 : 11,
+                                color: apple.secondaryLabel,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -1939,18 +2183,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       padding: rowPad,
                       child: Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
-                            child: Image.asset(
-                              'assets/images/app_logo.png',
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.pedal_bike_rounded,
-                                size: 36,
-                              ),
-                            ),
+                          BicycleAppIconWidget(
+                            style: appIconConfig.style,
+                            companion: appIconConfig.companion,
+                            backgroundColor: appIconConfig.backgroundColor,
+                            size: 52,
                           ),
                           const SizedBox(width: 14),
                           Expanded(

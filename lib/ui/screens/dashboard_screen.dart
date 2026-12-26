@@ -801,6 +801,7 @@ class _BikeSummaryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(distanceUnitProvider);
+    final isFavorite = ref.watch(favoriteBikeIdProvider) == stats.bike.id;
     final scheme = Theme.of(context).colorScheme;
     final dateFmt = DateFormat.yMMMd();
     final hasPhoto = stats.bike.photoFileName != null &&
@@ -924,6 +925,18 @@ class _BikeSummaryCard extends ConsumerWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                                if (isFavorite)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 5),
+                                    child: Tooltip(
+                                      message: 'Favorite bike (App Icon)',
+                                      child: Icon(
+                                        Icons.star_rounded,
+                                        size: 16,
+                                        color: Color(0xFFF59E0B),
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                             if (makeModel.isNotEmpty) ...[

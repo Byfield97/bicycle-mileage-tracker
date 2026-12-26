@@ -128,6 +128,17 @@ final class MacWindowBridge: NSObject {
       }
       result(nil)
 
+    case "setAppIcon":
+      DispatchQueue.main.async {
+        if let typedData = call.arguments as? FlutterStandardTypedData,
+           let image = NSImage(data: typedData.data) {
+          NSApplication.shared.applicationIconImage = image
+        } else {
+          NSApplication.shared.applicationIconImage = nil
+        }
+        result(nil)
+      }
+
     default:
       result(FlutterMethodNotImplemented)
     }

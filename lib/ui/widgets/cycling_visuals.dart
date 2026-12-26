@@ -950,12 +950,16 @@ class BikeTypeBadge extends StatelessWidget {
         children: [
           Icon(iconForBikeType(bikeType), size: 12.5, color: iconColor),
           const SizedBox(width: 4),
-          Text(
-            bikeType,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: highlight ?? apple.label,
+          Flexible(
+            child: Text(
+              bikeType,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: highlight ?? apple.label,
+              ),
             ),
           ),
         ],

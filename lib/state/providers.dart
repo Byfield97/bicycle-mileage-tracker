@@ -11,14 +11,22 @@ import '../data/storage/bike_photo_storage.dart';
 import '../data/sync/cloud_sync_provider.dart';
 import '../data/sync/google_drive_sync_service.dart';
 import '../data/sync/icloud_sync_service.dart';
+import '../domain/models/bike_bar_style.dart';
 import '../domain/models/distance_unit.dart';
 import '../domain/models/mileage_stats.dart';
 import '../domain/services/mileage_calculator.dart';
+import '../ui/platform/window_chrome.dart';
+import '../ui/theme/app_theme.dart';
+import '../ui/widgets/accent_color_picker.dart';
+import '../ui/widgets/bicycle_app_icon.dart';
 
 const String kDistanceUnitPrefKey = 'distance_unit';
 const String kAutoSyncPrefKey = 'auto_sync_on_launch';
 const String kAutoImportIntervalMinKey = 'auto_import_interval_minutes';
 const String kDefaultImportBikeIdKey = 'default_import_bike_id';
+const String kFavoriteBikeIdKey = 'favorite_bike_id';
+const String kAppIconBikeModeKey = 'app_icon_bike_mode';
+const String kAppIconColorModeKey = 'app_icon_color_mode';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -351,6 +359,162 @@ final ridesFilterYearProvider =
     NotifierProvider<RidesFilterYearNotifier, int?>(
   RidesFilterYearNotifier.new,
 );
+
+/// Optional user-starred "Favorite Bike" used to customize the live macOS Dock
+/// icon silhouette and accent color.
+class FavoriteBikeIdNotifier extends Notifier<int?> {
+  bool _mutated = false;
+
+  @override
+  int? build() {
+    _mutated = false;
+    _load();
+    return null;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_mutated || !ref.mounted) return;
+      final saved = prefs.getInt(kFavoriteBikeIdKey);
+      if (saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setBikeId(int? bikeId) async {
+    _mutated = true;
+    state = bikeId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (bikeId == null) {
+        await prefs.remove(kFavoriteBikeIdKey);
+      } else {
+        await prefs.setInt(kFavoriteBikeIdKey, bikeId);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> toggleBike(int bikeId) =>
+      setBikeId(state == bikeId ? null : bikeId);
+}
+
+final favoriteBikeIdProvider =
+    NotifierProvider<FavoriteBikeIdNotifier, int?>(
+  FavoriteBikeIdNotifier.new,
+);
+
+class AppIconBikeModeNotifier extends Notifier<AppIconBikeMode> {
+  bool _mutated = false;
+
+  @override
+  AppIconBikeMode build() {
+    _mutated = false;
+    _load();
+    return AppIconBikeMode.favoriteBike;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_mutated || !ref.mounted) return;
+      final mode =
+          AppIconBikeMode.fromStorageKey(prefs.getString(kAppIconBikeModeKey));
+      if (mode != state) state = mode;
+    } catch (_) {}
+  }
+
+  Future<void> setMode(AppIconBikeMode mode) async {
+    _mutated = true;
+    state = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kAppIconBikeModeKey, mode.storageKey);
+    } catch (_) {}
+  }
+}
+
+final appIconBikeModeProvider =
+    NotifierProvider<AppIconBikeModeNotifier, AppIconBikeMode>(
+  AppIconBikeModeNotifier.new,
+);
+
+class AppIconColorModeNotifier extends Notifier<AppIconColorMode> {
+  bool _mutated = false;
+
+  @override
+  AppIconColorMode build() {
+    _mutated = false;
+    _load();
+    return AppIconColorMode.appAccent;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_mutated || !ref.mounted) return;
+      final mode = AppIconColorMode.fromStorageKey(
+        prefs.getString(kAppIconColorModeKey),
+      );
+      if (mode != state) state = mode;
+    } catch (_) {}
+  }
+
+  Future<void> setMode(AppIconColorMode mode) async {
+    _mutated = true;
+    state = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kAppIconColorModeKey, mode.storageKey);
+    } catch (_) {}
+  }
+}
+
+final appIconColorModeProvider =
+    NotifierProvider<AppIconColorModeNotifier, AppIconColorMode>(
+  AppIconColorModeNotifier.new,
+);
+
+/// Resolved bicycle style, cargo companion, and background color for the live
+/// macOS Dock icon and Settings preview.
+final resolvedAppIconConfigProvider = Provider<AppIconConfig>((ref) {
+  final bikeMode = ref.watch(appIconBikeModeProvider);
+  final colorMode = ref.watch(appIconColorModeProvider);
+  final favId = ref.watch(favoriteBikeIdProvider);
+  final appAccent = ref.watch(effectiveAppAccentColorProvider);
+  final bikes = ref.watch(bikesStreamProvider).value ?? const <Bike>[];
+
+  Bike? favoriteBike;
+  if (favId != null) {
+    for (final b in bikes) {
+      if (b.id == favId) {
+        favoriteBike = b;
+        break;
+      }
+    }
+  }
+
+  final style = (bikeMode == AppIconBikeMode.favoriteBike && favoriteBike != null)
+      ? resolveBikeBarStyle(favoriteBike)
+      : BikeBarStyle.road;
+  final companion =
+      (bikeMode == AppIconBikeMode.favoriteBike && favoriteBike != null)
+          ? resolveBikeBarCompanion(favoriteBike)
+          : BikeBarCompanion.none;
+
+  final bgColor = switch (colorMode) {
+    AppIconColorMode.defaultBlue => AppTheme.systemBlue,
+    AppIconColorMode.appAccent => appAccent,
+    AppIconColorMode.favoriteBikeColor =>
+      colorFromHex(favoriteBike?.accentColorHex) ?? appAccent,
+  };
+
+  return AppIconConfig(
+    style: style,
+    companion: companion,
+    backgroundColor: bgColor,
+    favoriteBikeName: favoriteBike?.name,
+  );
+});
 
 // --- Reactive Database Streams ---
 

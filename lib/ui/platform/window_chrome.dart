@@ -54,6 +54,19 @@ class MacWindowChannel {
     }
   }
 
+  /// Dynamically updates the live macOS Dock / app switcher icon from PNG
+  /// bytes, or resets to the bundled static icon when `pngBytes` is `null`.
+  static Future<void> setAppIcon(Uint8List? pngBytes) async {
+    if (!_isMac) return;
+    try {
+      await _channel.invokeMethod<void>('setAppIcon', pngBytes);
+    } on MissingPluginException {
+      // Headless tests.
+    } on PlatformException {
+      // Ignore.
+    }
+  }
+
   static void setAccentListener(void Function(Color color) onChanged) {
     if (!_isMac) return;
     _channel.setMethodCallHandler((call) async {
@@ -94,8 +107,11 @@ const String kCustomAppAccentHexKey = 'custom_app_accent_hex';
 /// `null` means follow the macOS System Settings accent color (or Apple Blue
 /// on iOS / platforms without a reported accent).
 class CustomAppAccentColorNotifier extends Notifier<Color?> {
+  bool _mutated = false;
+
   @override
   Color? build() {
+    _mutated = false;
     _load();
     return null;
   }
@@ -103,12 +119,14 @@ class CustomAppAccentColorNotifier extends Notifier<Color?> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_mutated || !ref.mounted) return;
       final saved = colorFromHex(prefs.getString(kCustomAppAccentHexKey));
       if (saved != state) state = saved;
     } catch (_) {}
   }
 
   Future<void> setColor(Color? color) async {
+    _mutated = true;
     state = color;
     try {
       final prefs = await SharedPreferences.getInstance();
