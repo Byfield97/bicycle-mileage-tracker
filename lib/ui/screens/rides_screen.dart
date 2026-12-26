@@ -13,8 +13,10 @@ import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_notifications.dart';
 import '../widgets/cycling_visuals.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/liquid_glass_dropdown.dart';
 import '../widgets/ride_dialogs.dart';
 import '../widgets/status_badges.dart';
 
@@ -79,8 +81,10 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
         final file = File(p.join(docs.path, fileName));
         await file.writeAsString(csvText);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported ${rides.length} rides to $fileName.')),
+        showAppToast(
+          context,
+          'Exported ${rides.length} rides to $fileName.',
+          kind: AppNotificationKind.success,
         );
         return;
       }
@@ -98,15 +102,17 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
       if (location == null) return;
       await File(location.path).writeAsString(csvText);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Exported ${rides.length} rides to ${location.path}'),
-        ),
+      showAppToast(
+        context,
+        'Exported ${rides.length} rides to ${p.basename(location.path)}.',
+        kind: AppNotificationKind.success,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('CSV export failed: $e')),
+      showAppToast(
+        context,
+        'CSV export failed: $e',
+        kind: AppNotificationKind.error,
       );
     }
   }
@@ -147,89 +153,51 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
           setState(() => _searchQuery = v.trim().toLowerCase()),
     );
 
-    final bikeDropdown = DropdownButtonFormField<int?>(
-      initialValue:
-          bikes.any((b) => b.id == _filterBikeId) ? _filterBikeId : null,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Bicycle',
-        isDense: true,
-      ),
+    final bikeDropdown = LiquidGlassDropdown<int?>(
+      label: 'Bicycle',
+      value: bikes.any((b) => b.id == _filterBikeId) ? _filterBikeId : null,
       items: [
-        const DropdownMenuItem<int?>(
+        const LiquidGlassMenuItem<int?>(
           value: null,
-          child: Text(
-            'All Bicycles',
-            overflow: TextOverflow.ellipsis,
-          ),
+          label: 'All Bicycles',
         ),
         ...bikes.map(
-          (b) => DropdownMenuItem<int?>(
+          (b) => LiquidGlassMenuItem<int?>(
             value: b.id,
-            child: Text(
-              b.name,
-              overflow: TextOverflow.ellipsis,
-            ),
+            label: b.name,
           ),
         ),
       ],
       onChanged: (v) => setState(() => _filterBikeId = v),
     );
 
-    final yearDropdown = DropdownButtonFormField<int?>(
-      initialValue:
-          availableYears.contains(filterYear) ? filterYear : null,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Year',
-        isDense: true,
-      ),
+    final yearDropdown = LiquidGlassDropdown<int?>(
+      label: 'Year',
+      value: availableYears.contains(filterYear) ? filterYear : null,
       items: [
-        const DropdownMenuItem<int?>(
+        const LiquidGlassMenuItem<int?>(
           value: null,
-          child: Text(
-            'All Years',
-            overflow: TextOverflow.ellipsis,
-          ),
+          label: 'All Years',
         ),
         ...availableYears.map(
-          (y) => DropdownMenuItem<int?>(
+          (y) => LiquidGlassMenuItem<int?>(
             value: y,
-            child: Text(
-              '$y',
-              overflow: TextOverflow.ellipsis,
-            ),
+            label: '$y',
           ),
         ),
       ],
-      onChanged: (v) =>
-          ref.read(ridesFilterYearProvider.notifier).setYear(v),
+      onChanged: (v) => ref.read(ridesFilterYearProvider.notifier).setYear(v),
     );
 
-    final sortDropdown = DropdownButtonFormField<String>(
-      initialValue: _sortMode,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Sort',
-        isDense: true,
-      ),
+    final sortDropdown = LiquidGlassDropdown<String>(
+      label: 'Sort',
+      value: _sortMode,
       items: const [
-        DropdownMenuItem(
-          value: 'date',
-          child: Text('Newest', overflow: TextOverflow.ellipsis),
-        ),
-        DropdownMenuItem(
-          value: 'distance',
-          child: Text('Longest', overflow: TextOverflow.ellipsis),
-        ),
-        DropdownMenuItem(
-          value: 'elevation',
-          child: Text('Most Climbing', overflow: TextOverflow.ellipsis),
-        ),
+        LiquidGlassMenuItem(value: 'date', label: 'Newest'),
+        LiquidGlassMenuItem(value: 'distance', label: 'Longest'),
+        LiquidGlassMenuItem(value: 'elevation', label: 'Most Climbing'),
       ],
-      onChanged: (v) {
-        if (v != null) setState(() => _sortMode = v);
-      },
+      onChanged: (v) => setState(() => _sortMode = v),
     );
 
     final Widget sourceSegment = isCompact

@@ -13,12 +13,14 @@ import '../adaptive/pull_to_refresh_sync.dart';
 import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/accent_color_picker.dart';
+import '../widgets/app_notifications.dart';
 import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
 import '../widgets/component_dialogs.dart';
 import '../widgets/cycling_visuals.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/liquid_glass_dropdown.dart';
 import '../widgets/ride_dialogs.dart';
 import '../widgets/status_badges.dart';
 
@@ -74,15 +76,15 @@ class _MobileBikeDetailRoute extends ConsumerWidget {
                   .read(favoriteBikeIdProvider.notifier)
                   .toggleBike(bikeId);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isFavorite
-                        ? 'Removed $title as favorite bike.'
-                        : 'Set $title as your favorite bike.',
-                  ),
-                  duration: const Duration(seconds: 2),
-                ),
+              showAppToast(
+                context,
+                isFavorite
+                    ? 'Removed $title as favorite bike.'
+                    : 'Set $title as your favorite bike.',
+                kind: isFavorite
+                    ? AppNotificationKind.info
+                    : AppNotificationKind.success,
+                duration: const Duration(seconds: 3),
               );
             },
             icon: Icon(
@@ -345,6 +347,7 @@ class _BikeListPane extends ConsumerWidget {
                           ? apple.groupFill
                           : Colors.transparent,
                   borderRadius: BorderRadius.circular(isCompact ? 12 : 8),
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(isCompact ? 12 : 8),
                     onTap: () => onSelectBike(bs.bike.id),
@@ -697,15 +700,15 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                         .read(favoriteBikeIdProvider.notifier)
                         .toggleBike(bike.id);
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isFavorite
-                              ? 'Removed ${bike.name} as favorite bike.'
-                              : 'Set ${bike.name} as your favorite bike.',
-                        ),
-                        duration: const Duration(seconds: 2),
-                      ),
+                    showAppToast(
+                      context,
+                      isFavorite
+                          ? 'Removed ${bike.name} as favorite bike.'
+                          : 'Set ${bike.name} as your favorite bike.',
+                      kind: isFavorite
+                          ? AppNotificationKind.info
+                          : AppNotificationKind.success,
+                      duration: const Duration(seconds: 3),
                     );
                   },
                   icon: Icon(
@@ -717,14 +720,32 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                         : scheme.onSurfaceVariant,
                   ),
                 ),
-              PopupMenuButton<String>(
+              LiquidGlassPopupMenuButton<String>(
                 tooltip: 'Bicycle actions',
+                iconSize: isCompact ? 20 : 18,
+                minMenuWidth: 230,
                 onSelected: (action) async {
                   switch (action) {
+                    case 'ring_bell':
+                      await ref
+                          .read(alertServiceProvider)
+                          .playBell(resolveBikeBarStyle(bike));
                     case 'favorite':
                       await ref
                           .read(favoriteBikeIdProvider.notifier)
                           .toggleBike(bike.id);
+                      if (context.mounted) {
+                        showAppToast(
+                          context,
+                          isFavorite
+                              ? 'Removed ${bike.name} as favorite bike.'
+                              : 'Set ${bike.name} as your favorite bike.',
+                          kind: isFavorite
+                              ? AppNotificationKind.info
+                              : AppNotificationKind.success,
+                          duration: const Duration(seconds: 3),
+                        );
+                      }
                     case 'edit':
                       await showBikeEditorDialog(
                         context,
@@ -739,12 +760,10 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                         firstRideDate: firstRideDate,
                       );
                       if (added != null && added > 0 && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
-                            ),
-                          ),
+                        showAppToast(
+                          context,
+                          'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
+                          kind: AppNotificationKind.success,
                         );
                       }
                     case 'archive':
@@ -756,70 +775,49 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                       await _confirmDeleteBike(context, bike);
                   }
                 },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
+                items: [
+                  LiquidGlassMenuItem(
+                    value: 'ring_bell',
+                    label:
+                        'Ring Bell (${resolveBikeBarStyle(bike).bellDisplayName})',
+                    icon: Icons.volume_up_rounded,
+                  ),
+                  LiquidGlassMenuItem(
                     value: 'favorite',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        isFavorite
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        color: isFavorite ? const Color(0xFFF59E0B) : null,
-                      ),
-                      title: Text(
-                        isFavorite
-                            ? 'Remove Favorite Bike'
-                            : 'Set as Favorite Bike',
-                      ),
-                    ),
+                    label: isFavorite
+                        ? 'Remove Favorite Bike'
+                        : 'Set as Favorite Bike',
+                    icon: isFavorite
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    iconColor: isFavorite ? const Color(0xFFF59E0B) : null,
                   ),
-                  const PopupMenuItem(
+                  const LiquidGlassMenuItem(
                     value: 'edit',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.edit_outlined),
-                      title: Text('Edit Bicycle'),
-                    ),
+                    label: 'Edit Bicycle',
+                    icon: Icons.edit_outlined,
                   ),
-                  const PopupMenuItem(
+                  const LiquidGlassMenuItem(
                     value: 'starter_kit',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.checklist_rounded),
-                      title: Text('Add Starter Component Kit'),
-                    ),
+                    label: 'Add Starter Component Kit',
+                    icon: Icons.checklist_rounded,
                   ),
-                  PopupMenuItem(
+                  LiquidGlassMenuItem(
                     value: 'archive',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        bike.isArchived
-                            ? Icons.unarchive_outlined
-                            : Icons.archive_outlined,
-                      ),
-                      title: Text(
-                        bike.isArchived
-                            ? 'Restore from Archive'
-                            : 'Archive Bicycle',
-                      ),
-                    ),
+                    label: bike.isArchived
+                        ? 'Restore from Archive'
+                        : 'Archive Bicycle',
+                    icon: bike.isArchived
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
                   ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  const LiquidGlassMenuItem(
                     value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        Icons.delete_outline,
-                        color: AppTheme.overdueColor,
-                      ),
-                      title: Text(
-                        'Delete Bicycle',
-                        style: TextStyle(color: AppTheme.overdueColor),
-                      ),
-                    ),
+                    label: 'Delete Bicycle',
+                    icon: Icons.delete_outline,
+                    iconColor: AppTheme.overdueColor,
+                    textColor: AppTheme.overdueColor,
+                    dividerBefore: true,
                   ),
                 ],
               ),
@@ -856,12 +854,10 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                       firstRideDate: firstRideDate,
                     );
                     if (added != null && added > 0 && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
-                          ),
-                        ),
+                      showAppToast(
+                        context,
+                        'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
+                        kind: AppNotificationKind.success,
                       );
                     }
                   },
@@ -932,6 +928,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
       ),
     );
 
+    final tabHeight = isCompact ? 40.0 : 32.0;
     final tabBar = TabBar(
       controller: _tabController,
       isScrollable: true,
@@ -939,13 +936,22 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
       indicatorColor: bikeAccent,
       labelColor: bikeAccent,
       tabs: [
-        Tab(text: 'Active (${stats.activeComponentCount})'),
         Tab(
-          text:
-              'By Year (${stats.mileageBreakdown.yearlyStats.length})',
+          height: tabHeight,
+          text: 'Active (${stats.activeComponentCount})',
         ),
-        Tab(text: 'Retired (${stats.retiredComponentCount})'),
-        Tab(text: 'Rides (${bikeRides.length})'),
+        Tab(
+          height: tabHeight,
+          text: 'By Year (${stats.mileageBreakdown.yearlyStats.length})',
+        ),
+        Tab(
+          height: tabHeight,
+          text: 'Retired (${stats.retiredComponentCount})',
+        ),
+        Tab(
+          height: tabHeight,
+          text: 'Rides (${bikeRides.length})',
+        ),
       ],
     );
 

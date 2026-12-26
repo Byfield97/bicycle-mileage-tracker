@@ -49,6 +49,8 @@ class BikePhotoView extends ConsumerWidget {
 
       final apple = AppleColors.of(context);
       final effectiveAccent = accentColor ?? apple.accent;
+      final baseCanvas =
+          isDark ? const Color(0xFF20242A) : const Color(0xFF2A313C);
       return Container(
         width: width,
         height: height,
@@ -56,14 +58,14 @@ class BikePhotoView extends ConsumerWidget {
           borderRadius: borderRadius,
           color: accentColor != null
               ? Color.alphaBlend(
-                  accentColor!.withValues(alpha: isDark ? 0.14 : 0.08),
-                  isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6),
+                  accentColor!.withValues(alpha: isDark ? 0.16 : 0.18),
+                  baseCanvas,
                 )
-              : (isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6)),
+              : baseCanvas,
           border: Border.all(
             color: accentColor != null
-                ? accentColor!.withValues(alpha: isDark ? 0.35 : 0.28)
-                : apple.groupBorder,
+                ? accentColor!.withValues(alpha: isDark ? 0.42 : 0.36)
+                : Colors.white.withValues(alpha: 0.10),
             width: accentColor != null ? 0.9 : 0.6,
           ),
         ),
@@ -71,7 +73,7 @@ class BikePhotoView extends ConsumerWidget {
           child: BikeBarIcon(
             style: bikeBarStyle,
             companion: bikeBarCompanion,
-            color: apple.label.withValues(alpha: 0.86),
+            color: Colors.white,
             accentColor: effectiveAccent,
             width: iconW,
             height: iconH,

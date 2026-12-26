@@ -12,6 +12,7 @@ import '../../data/import/rwgps_api_service.dart';
 import '../../data/import/strava_api_service.dart';
 import '../../data/sync/google_drive_sync_service.dart';
 import '../../data/sync/icloud_sync_service.dart';
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/services/json_backup_service.dart';
 import '../../state/providers.dart';
@@ -19,8 +20,10 @@ import '../adaptive/adaptive_layout.dart';
 import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/accent_color_picker.dart';
+import '../widgets/app_notifications.dart';
 import '../widgets/bicycle_app_icon.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/liquid_glass_dropdown.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -134,9 +137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppToast(context, message);
   }
 
   String _formatSyncSummary(RideSyncSummary s) {
@@ -204,6 +205,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 dueSoonThreshold:
                     ref.read(dueSoonThresholdPctProvider) / 100.0,
                 forceFullLookback: forceFullLookback,
+                bellStyle: ref.read(resolvedBellSoundProvider).channelKey,
               );
       await _refreshCloudStatuses();
       _showSnack(_formatSyncSummary(summary));
@@ -265,6 +267,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 dueSoonThreshold:
                     ref.read(dueSoonThresholdPctProvider) / 100.0,
                 forceFullLookback: forceFullLookback,
+                bellStyle: ref.read(resolvedBellSoundProvider).channelKey,
               );
       await _refreshCloudStatuses();
       _showSnack(_formatSyncSummary(summary));
@@ -279,8 +282,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _sendTestNotification() async {
     try {
-      await ref.read(alertServiceProvider).sendTestNotification();
-      _showSnack('Test notification sent.');
+      final bell = ref.read(resolvedBellSoundProvider);
+      await ref
+          .read(alertServiceProvider)
+          .sendTestNotification(bellStyle: bell.channelKey);
+      if (mounted) {
+        showAppToast(
+          context,
+          'Test notification sent.',
+          kind: AppNotificationKind.success,
+          playSound: false,
+        );
+      }
     } catch (e) {
       _showSnack('Could not send test notification: $e');
     }
@@ -656,6 +669,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final appIconBikeMode = ref.watch(appIconBikeModeProvider);
     final appIconColorMode = ref.watch(appIconColorModeProvider);
     final appIconConfig = ref.watch(resolvedAppIconConfigProvider);
+    final bellOverride = ref.watch(notificationBellOverrideProvider);
+    final resolvedBell = ref.watch(resolvedBellSoundProvider);
     final effectiveFavoriteBikeId =
         bikes.any((b) => b.id == favoriteBikeId) ? favoriteBikeId : null;
     final favoriteBikeHasCustomColor = bikes.any(
@@ -789,36 +804,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           const SizedBox(height: 14),
                           SizedBox(
                             width: isCompact ? double.infinity : 320,
-                            child: DropdownButtonFormField<int?>(
-                              key: ValueKey(
-                                'fav_bike_$effectiveFavoriteBikeId',
-                              ),
-                              initialValue: effectiveFavoriteBikeId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Favorite Bike (App Icon)',
-                                prefixIcon: Icon(
-                                  Icons.star_rounded,
-                                  size: 18,
-                                  color: Color(0xFFF59E0B),
-                                ),
-                                isDense: true,
+                            child: LiquidGlassDropdown<int?>(
+                              label: 'Favorite Bike (App Icon)',
+                              value: effectiveFavoriteBikeId,
+                              prefixIcon: const Icon(
+                                Icons.star_rounded,
+                                size: 17,
+                                color: Color(0xFFF59E0B),
                               ),
                               items: [
-                                const DropdownMenuItem<int?>(
+                                const LiquidGlassMenuItem<int?>(
                                   value: null,
-                                  child: Text(
-                                    'None (Default Road Bike)',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'None (Default Road Bike)',
                                 ),
                                 ...bikes.map(
-                                  (b) => DropdownMenuItem<int?>(
+                                  (b) => LiquidGlassMenuItem<int?>(
                                     value: b.id,
-                                    child: Text(
-                                      b.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    label: b.name,
                                   ),
                                 ),
                               ],
@@ -1195,45 +1197,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  DropdownButtonFormField<int>(
-                                    initialValue: strava?.lookbackDays ?? 90,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Initial Import Lookback',
-                                      isDense: true,
-                                    ),
+                                  LiquidGlassDropdown<int>(
+                                    label: 'Initial Import Lookback',
+                                    value: strava?.lookbackDays ?? 90,
                                     items: const [
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 30,
-                                        child: Text(
-                                          'Last 30 days',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 30 days',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 90,
-                                        child: Text(
-                                          'Last 90 days (Recommended)',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 90 days (Recommended)',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 365,
-                                        child: Text(
-                                          'Last 1 year',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 1 year',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 0,
-                                        child: Text(
-                                          'All history',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'All history',
                                       ),
                                     ],
                                     onChanged: (days) async {
-                                      if (days == null) return;
                                       await ref
                                           .read(stravaApiServiceProvider)
                                           .setLookbackDays(days);
@@ -1455,45 +1440,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     ),
                                   ],
                                   const SizedBox(height: 8),
-                                  DropdownButtonFormField<int>(
-                                    initialValue: rwgps?.lookbackDays ?? 90,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Initial Import Lookback',
-                                      isDense: true,
-                                    ),
+                                  LiquidGlassDropdown<int>(
+                                    label: 'Initial Import Lookback',
+                                    value: rwgps?.lookbackDays ?? 90,
                                     items: const [
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 30,
-                                        child: Text(
-                                          'Last 30 days',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 30 days',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 90,
-                                        child: Text(
-                                          'Last 90 days (Recommended)',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 90 days (Recommended)',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 365,
-                                        child: Text(
-                                          'Last 1 year',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'Last 1 year',
                                       ),
-                                      DropdownMenuItem(
+                                      LiquidGlassMenuItem(
                                         value: 0,
-                                        child: Text(
-                                          'All history',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        label: 'All history',
                                       ),
                                     ],
                                     onChanged: (days) async {
-                                      if (days == null) return;
                                       await ref
                                           .read(rwgpsApiServiceProvider)
                                           .setLookbackDays(days);
@@ -1535,92 +1503,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         children: [
                           SizedBox(
                             width: isCompact ? double.infinity : 250,
-                            child: DropdownButtonFormField<int>(
-                              initialValue: const [-1, 0, 15, 30, 60]
+                            child: LiquidGlassDropdown<int>(
+                              label: 'Auto-Import Schedule',
+                              value: const [-1, 0, 15, 30, 60]
                                       .contains(autoImportInterval)
                                   ? autoImportInterval
                                   : 30,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Auto-Import Schedule',
-                                isDense: true,
-                              ),
                               items: const [
-                                DropdownMenuItem(
+                                LiquidGlassMenuItem(
                                   value: -1,
-                                  child: Text(
-                                    'Off (Manual Sync Only)',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'Off (Manual Sync Only)',
                                 ),
-                                DropdownMenuItem(
+                                LiquidGlassMenuItem(
                                   value: 0,
-                                  child: Text(
-                                    'On App Launch Only',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'On App Launch Only',
                                 ),
-                                DropdownMenuItem(
+                                LiquidGlassMenuItem(
                                   value: 15,
-                                  child: Text(
-                                    'Every 15 minutes',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'Every 15 minutes',
                                 ),
-                                DropdownMenuItem(
+                                LiquidGlassMenuItem(
                                   value: 30,
-                                  child: Text(
-                                    'Every 30 minutes',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'Every 30 minutes',
                                 ),
-                                DropdownMenuItem(
+                                LiquidGlassMenuItem(
                                   value: 60,
-                                  child: Text(
-                                    'Every 60 minutes',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'Every 60 minutes',
                                 ),
                               ],
-                              onChanged: (mins) {
-                                if (mins != null) {
-                                  ref
-                                      .read(
-                                        autoImportIntervalMinutesProvider
-                                            .notifier,
-                                      )
-                                      .setMinutes(mins);
-                                }
-                              },
+                              onChanged: (mins) => ref
+                                  .read(
+                                    autoImportIntervalMinutesProvider.notifier,
+                                  )
+                                  .setMinutes(mins),
                             ),
                           ),
                           SizedBox(
                             width: isCompact ? double.infinity : 280,
-                            child: DropdownButtonFormField<int?>(
-                              initialValue:
-                                  bikes.any((b) => b.id == defaultBikeId)
-                                      ? defaultBikeId
-                                      : null,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Default Bike (Unassigned Rides)',
-                                isDense: true,
-                              ),
+                            child: LiquidGlassDropdown<int?>(
+                              label: 'Default Bike (Unassigned Rides)',
+                              value: bikes.any((b) => b.id == defaultBikeId)
+                                  ? defaultBikeId
+                                  : null,
                               items: [
-                                const DropdownMenuItem<int?>(
+                                const LiquidGlassMenuItem<int?>(
                                   value: null,
-                                  child: Text(
-                                    'Skip rides without bike gear',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: 'Skip rides without bike gear',
                                 ),
                                 ...bikes.map(
-                                  (b) => DropdownMenuItem<int?>(
+                                  (b) => LiquidGlassMenuItem<int?>(
                                     value: b.id,
-                                    child: Text(
-                                      b.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    label: b.name,
                                   ),
                                 ),
                               ],
@@ -1707,9 +1640,104 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             .setPercent(sel.first),
                       ),
                     ),
+                    Padding(
+                      padding: rowPad,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: isCompact ? double.infinity : 340,
+                                child: LiquidGlassDropdown<String?>(
+                                  label: 'Notification Bell Sound (BikeBar)',
+                                  value: bellOverride == kBellSoundSilentKey ||
+                                          BikeBarStyle.tryFromStorageKey(
+                                                bellOverride,
+                                              ) !=
+                                              null
+                                      ? bellOverride
+                                      : null,
+                                  prefixIcon: Icon(
+                                    resolvedBell.isSilent
+                                        ? Icons.notifications_off_outlined
+                                        : Icons.notifications_active_outlined,
+                                    size: 17,
+                                    color: resolvedBell.isSilent
+                                        ? apple.secondaryLabel
+                                        : apple.accent,
+                                  ),
+                                  items: [
+                                    const LiquidGlassMenuItem<String?>(
+                                      value: null,
+                                      label: 'Follow Favorite Bike',
+                                      icon: Icons.star_rounded,
+                                      iconColor: Color(0xFFF59E0B),
+                                    ),
+                                    ...BikeBarStyle.values.map(
+                                      (s) => LiquidGlassMenuItem<String?>(
+                                        value: s.storageKey,
+                                        label:
+                                            '${s.displayName} — ${s.bellDisplayName}',
+                                      ),
+                                    ),
+                                    const LiquidGlassMenuItem<String?>(
+                                      value: kBellSoundSilentKey,
+                                      label: 'Silent (No Bell Sound)',
+                                      icon: Icons.volume_off_outlined,
+                                      dividerBefore: true,
+                                    ),
+                                  ],
+                                  onChanged: (nextKey) async {
+                                    await ref
+                                        .read(
+                                          notificationBellOverrideProvider
+                                              .notifier,
+                                        )
+                                        .setOverride(nextKey);
+                                    final updated =
+                                        ref.read(resolvedBellSoundProvider);
+                                    if (!updated.isSilent &&
+                                        updated.style != null) {
+                                      await ref
+                                          .read(alertServiceProvider)
+                                          .playBell(updated.style!);
+                                    }
+                                  },
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: resolvedBell.isSilent ||
+                                        resolvedBell.style == null
+                                    ? null
+                                    : () => ref
+                                        .read(alertServiceProvider)
+                                        .playBell(resolvedBell.style!),
+                                icon: const Icon(
+                                  Icons.volume_up_rounded,
+                                  size: 15,
+                                ),
+                                label: const Text('Test Bell'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            resolvedBell.summarySubtitle,
+                            style: TextStyle(
+                              fontSize: isCompact ? 12 : 11,
+                              color: apple.secondaryLabel,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     GroupedRow(
                       title: 'Test System Notification',
-                      subtitle: 'Verify macOS / iOS banner delivery',
+                      subtitle: 'Verify macOS / iOS banner & bell delivery',
                       stackTrailingOnCompact: true,
                       trailing: OutlinedButton(
                         onPressed: _sendTestNotification,

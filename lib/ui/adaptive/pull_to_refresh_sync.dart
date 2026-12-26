@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/providers.dart';
+import '../widgets/app_notifications.dart';
 import 'adaptive_layout.dart';
 
 /// Pull-to-refresh cloud sync trigger shared by compact iOS screens.
@@ -45,6 +46,7 @@ Future<void> triggerCloudPullToRefresh(
               alertsEnabled: ref.read(alertsEnabledProvider),
               dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
               dueSoonThreshold: ref.read(dueSoonThresholdPctProvider) / 100.0,
+              bellStyle: ref.read(resolvedBellSoundProvider).channelKey,
             );
     for (final r in rideResults) {
       syncedNames.add(
@@ -58,25 +60,25 @@ Future<void> triggerCloudPullToRefresh(
   }
 
   if (!context.mounted) return;
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
 
   final String message;
+  final AppNotificationKind kind;
   if (syncedNames.isNotEmpty) {
     message = 'Synced with ${syncedNames.join(' & ')}.';
+    kind = AppNotificationKind.success;
   } else if (errors.isNotEmpty) {
     message = 'Sync check failed (${errors.first}).';
+    kind = AppNotificationKind.error;
   } else {
     message =
         'Up to date locally • Connect Strava, RWGPS, or Cloud Sync in Settings.';
+    kind = AppNotificationKind.info;
   }
 
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  showAppToast(
+    context,
+    message,
+    kind: kind,
+    duration: const Duration(seconds: 3),
+  );
 }

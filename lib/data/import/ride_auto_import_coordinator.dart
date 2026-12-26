@@ -49,6 +49,7 @@ class RideAutoImportCoordinator {
     required bool dockBadgeEnabled,
     required double dueSoonThreshold,
     bool forceFullLookback = false,
+    String? bellStyle,
   }) async {
     final records = await stravaService.fetchNewCyclingRides(
       forceFullLookback: forceFullLookback,
@@ -61,6 +62,7 @@ class RideAutoImportCoordinator {
       alertsEnabled: alertsEnabled,
       dockBadgeEnabled: dockBadgeEnabled,
       dueSoonThreshold: dueSoonThreshold,
+      bellStyle: bellStyle,
     );
   }
 
@@ -71,6 +73,7 @@ class RideAutoImportCoordinator {
     required bool dockBadgeEnabled,
     required double dueSoonThreshold,
     bool forceFullLookback = false,
+    String? bellStyle,
   }) async {
     final records = await rwgpsService.fetchNewCyclingRides(
       forceFullLookback: forceFullLookback,
@@ -83,6 +86,7 @@ class RideAutoImportCoordinator {
       alertsEnabled: alertsEnabled,
       dockBadgeEnabled: dockBadgeEnabled,
       dueSoonThreshold: dueSoonThreshold,
+      bellStyle: bellStyle,
     );
   }
 
@@ -94,6 +98,7 @@ class RideAutoImportCoordinator {
     required bool alertsEnabled,
     required bool dockBadgeEnabled,
     required double dueSoonThreshold,
+    String? bellStyle,
   }) async {
     final results = <RideSyncSummary>[];
 
@@ -106,6 +111,7 @@ class RideAutoImportCoordinator {
           alertsEnabled: alertsEnabled,
           dockBadgeEnabled: dockBadgeEnabled,
           dueSoonThreshold: dueSoonThreshold,
+          bellStyle: bellStyle,
         ),
       );
     }
@@ -119,6 +125,7 @@ class RideAutoImportCoordinator {
           alertsEnabled: alertsEnabled,
           dockBadgeEnabled: dockBadgeEnabled,
           dueSoonThreshold: dueSoonThreshold,
+          bellStyle: bellStyle,
         ),
       );
     }
@@ -134,6 +141,7 @@ class RideAutoImportCoordinator {
     required bool alertsEnabled,
     required bool dockBadgeEnabled,
     required double dueSoonThreshold,
+    String? bellStyle,
   }) async {
     final existingIds = await repository.getExistingStravaActivityIds();
     final bikes = List<Bike>.from(await repository.getAllBikes());
@@ -215,6 +223,7 @@ class RideAutoImportCoordinator {
       alertsEnabled: alertsEnabled,
       dockBadgeEnabled: dockBadgeEnabled,
       dueSoonThreshold: dueSoonThreshold,
+      bellStyle: bellStyle,
     );
 
     return RideSyncSummary(
@@ -234,6 +243,7 @@ class RideAutoImportCoordinator {
     required bool alertsEnabled,
     required bool dockBadgeEnabled,
     required double dueSoonThreshold,
+    String? bellStyle,
   }) async {
     final bikes = await repository.getAllBikes();
     final components = await repository.getAllComponents();
@@ -261,6 +271,7 @@ class RideAutoImportCoordinator {
       unit: unit,
       alertsEnabled: alertsEnabled,
       dockBadgeEnabled: dockBadgeEnabled,
+      bellStyle: bellStyle,
     );
     return sent.length;
   }

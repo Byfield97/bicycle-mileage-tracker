@@ -294,9 +294,9 @@ class _ToolbarButtonState extends State<ToolbarButton> {
     final bg = !enabled
         ? Colors.transparent
         : _pressed
-            ? apple.label.withValues(alpha: 0.12)
+            ? apple.pressedFill
             : _hovered
-                ? apple.label.withValues(alpha: 0.06)
+                ? apple.hoverFill
                 : Colors.transparent;
 
     final icon = widget.busy
@@ -326,7 +326,8 @@ class _ToolbarButtonState extends State<ToolbarButton> {
             onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
             onTap: enabled ? widget.onPressed : null,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 90),
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
               height: 28,
               constraints: const BoxConstraints(minWidth: 30),
               padding: EdgeInsets.symmetric(
@@ -509,11 +510,14 @@ class GroupedSection extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(mac ? 10 : 12),
-            child: Padding(
-              padding: padding ?? EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rows,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: padding ?? EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: rows,
+                ),
               ),
             ),
           ),

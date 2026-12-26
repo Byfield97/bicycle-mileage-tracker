@@ -374,6 +374,7 @@ class AnnualMileageBreakdownCard extends StatefulWidget {
 class _AnnualMileageBreakdownCardState
     extends State<AnnualMileageBreakdownCard> {
   int? _highlightedYear;
+  int? _hoveredYear;
 
   @override
   Widget build(BuildContext context) {
@@ -517,105 +518,157 @@ class _AnnualMileageBreakdownCardState
                               ? 0.0
                               : (stat.distanceMeters / maxDist).clamp(0.06, 1.0);
                           final isSelected = stat.year == activeYear;
+                          final isHovered = stat.year == _hoveredYear;
                           final isPeak = stat.year == peakYear;
 
                           return Expanded(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 5),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () {
-                                  setState(() => _highlightedYear = stat.year);
-                                  widget.onYearSelected?.call(stat.year);
-                                },
-                                onHover: (hovering) {
-                                  if (hovering) {
-                                    setState(() => _highlightedYear = stat.year);
-                                  }
-                                },
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      unit.format(
-                                        stat.distanceMeters,
-                                        decimals: 0,
-                                        includeUnit: false,
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            fontWeight: isSelected
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: isSelected
-                                                ? chartAccent
-                                                : apple.secondaryLabel,
-                                          )
-                                          .merge(kTabularFigures),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    unit.format(
+                                      stat.distanceMeters,
+                                      decimals: 0,
+                                      includeUnit: false,
                                     ),
-                                    const SizedBox(height: 5),
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: FractionallySizedBox(
-                                          heightFactor: ratio,
-                                          widthFactor: yearsChrono.length <= 3
-                                              ? 0.42
-                                              : 0.72,
-                                          child: AnimatedContainer(
-                                            duration: const Duration(
-                                              milliseconds: 220,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  const BorderRadius.vertical(
-                                                top: Radius.circular(6),
-                                                bottom: Radius.circular(2),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontWeight: isSelected || isHovered
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: isSelected || isHovered
+                                              ? chartAccent
+                                              : apple.secondaryLabel,
+                                        )
+                                        .merge(kTabularFigures),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: FractionallySizedBox(
+                                        heightFactor: ratio,
+                                        widthFactor: yearsChrono.length <= 3
+                                            ? 0.42
+                                            : 0.72,
+                                        child: MouseRegion(
+                                          cursor: SystemMouseCursors.click,
+                                          onEnter: (_) => setState(() {
+                                            _hoveredYear = stat.year;
+                                            _highlightedYear = stat.year;
+                                          }),
+                                          onExit: (_) => setState(() {
+                                            if (_hoveredYear == stat.year) {
+                                              _hoveredYear = null;
+                                            }
+                                          }),
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () {
+                                              setState(
+                                                () =>
+                                                    _highlightedYear = stat.year,
+                                              );
+                                              widget.onYearSelected
+                                                  ?.call(stat.year);
+                                            },
+                                            child: AnimatedContainer(
+                                              duration: const Duration(
+                                                milliseconds: 180,
                                               ),
-                                              color: isSelected || isPeak
-                                                  ? chartAccent
-                                                  : chartAccent
-                                                      .withValues(alpha: 0.32),
+                                              curve: Curves.easeOutCubic,
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    const BorderRadius.vertical(
+                                                  top: Radius.circular(6),
+                                                  bottom: Radius.circular(2),
+                                                ),
+                                                color: isSelected || isPeak
+                                                    ? (isHovered
+                                                        ? Color.alphaBlend(
+                                                            Colors.white
+                                                                .withValues(
+                                                              alpha: 0.14,
+                                                            ),
+                                                            chartAccent,
+                                                          )
+                                                        : chartAccent)
+                                                    : chartAccent.withValues(
+                                                        alpha: isHovered
+                                                            ? 0.56
+                                                            : 0.32,
+                                                      ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? chartAccent
-                                                .withValues(alpha: 0.14)
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${stat.year}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(
-                                              fontWeight: isSelected
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                              color: isSelected
-                                                  ? chartAccent
-                                                  : apple.secondaryLabel,
-                                            )
-                                            .merge(kTabularFigures),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    onEnter: (_) => setState(() {
+                                      _hoveredYear = stat.year;
+                                      _highlightedYear = stat.year;
+                                    }),
+                                    onExit: (_) => setState(() {
+                                      if (_hoveredYear == stat.year) {
+                                        _hoveredYear = null;
+                                      }
+                                    }),
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        setState(
+                                          () => _highlightedYear = stat.year,
+                                        );
+                                        widget.onYearSelected?.call(stat.year);
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 160,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? chartAccent
+                                                  .withValues(alpha: 0.14)
+                                              : isHovered
+                                                  ? apple.hoverFill
+                                                  : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '${stat.year}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: isSelected
+                                                    ? chartAccent
+                                                    : apple.secondaryLabel,
+                                              )
+                                              .merge(kTabularFigures),
+                                        ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           );
@@ -684,17 +737,21 @@ class _AnnualMileageBreakdownCardState
                             .clamp(0.0, 1.0);
                     final sharePct = (share * 100).round();
                     final isPeak = stat.year == peakYear;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        setState(() => _highlightedYear = stat.year);
-                        widget.onYearSelected?.call(stat.year);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 8,
-                        ),
+                    return Material(
+                      type: MaterialType.transparency,
+                      borderRadius: BorderRadius.circular(8),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          setState(() => _highlightedYear = stat.year);
+                          widget.onYearSelected?.call(stat.year);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 7,
+                          ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -793,8 +850,9 @@ class _AnnualMileageBreakdownCardState
                           ],
                         ),
                       ),
-                    );
-                  }),
+                    ),
+                  );
+                }),
 
                   if (breakdown.baselineMeters > 0) ...[
                     const Divider(height: 16),

@@ -16,6 +16,7 @@ import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cycling_visuals.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/liquid_glass_dropdown.dart';
 
 enum _MappingMode { existingBike, createNewBike, skip }
 
@@ -562,27 +563,18 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
       return decision != null && decision.mode != _MappingMode.skip;
     }).length;
 
-    final unitDropdown = DropdownButtonFormField<CsvDistanceUnit>(
-      initialValue: _selectedCsvUnit,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'CSV Distance Column Unit',
-        isDense: true,
-      ),
+    final unitDropdown = LiquidGlassDropdown<CsvDistanceUnit>(
+      label: 'CSV Distance Column Unit',
+      value: _selectedCsvUnit,
       items: CsvDistanceUnit.values
           .map(
-            (u) => DropdownMenuItem(
+            (u) => LiquidGlassMenuItem(
               value: u,
-              child: Text(
-                u.label,
-                overflow: TextOverflow.ellipsis,
-              ),
+              label: u.label,
             ),
           )
           .toList(),
-      onChanged: (v) {
-        if (v != null) setState(() => _selectedCsvUnit = v);
-      },
+      onChanged: (v) => setState(() => _selectedCsvUnit = v),
     );
 
     return Column(
@@ -799,24 +791,17 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                       if (decision.mode == _MappingMode.existingBike &&
                           existingBikes.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
-                          initialValue: existingBikes
+                        LiquidGlassDropdown<int>(
+                          label: 'Target Bicycle',
+                          value: existingBikes
                                   .any((b) => b.id == decision.existingBikeId)
-                              ? decision.existingBikeId
+                              ? decision.existingBikeId!
                               : existingBikes.first.id,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Target Bicycle',
-                            isDense: true,
-                          ),
                           items: existingBikes
                               .map(
-                                (b) => DropdownMenuItem(
+                                (b) => LiquidGlassMenuItem(
                                   value: b.id,
-                                  child: Text(
-                                    b.name,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: b.name,
                                 ),
                               )
                               .toList(),

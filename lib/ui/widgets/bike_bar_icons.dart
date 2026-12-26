@@ -88,8 +88,11 @@ class BikeBarPainter extends CustomPainter {
     final offsetY = (size.height - designH * scale) / 2;
 
     // saveLayer isolates BlendMode.clear (used by the Tarran T1 Pro front
-    // wheel-well arch cutout) so it never punches through background cards.
-    canvas.saveLayer(Offset.zero & size, Paint());
+    // wheel-well arch cutout) AND composites any opacity ONCE across the whole
+    // silhouette so overlapping frame tubes/joints never double-darken or clip.
+    final layerPaint = Paint()
+      ..color = Color.fromRGBO(255, 255, 255, color.a.clamp(0.0, 1.0));
+    canvas.saveLayer(Offset.zero & size, layerPaint);
     canvas.translate(offsetX, offsetY + designH * scale);
     // Flip Y so coordinate system matches CoreGraphics (y=0 at bottom, y upward).
     canvas.scale(scale, -scale);
@@ -119,8 +122,11 @@ class BikeBarPainter extends CustomPainter {
     canvas.restore();
   }
 
+  Color get _solidColor => color.withValues(alpha: 1.0);
+  Color? get _solidAccentColor => accentColor?.withValues(alpha: 1.0);
+
   Paint _stroke(double width, [Color? overrideColor]) => Paint()
-    ..color = overrideColor ?? color
+    ..color = (overrideColor ?? _solidColor).withValues(alpha: 1.0)
     ..style = PaintingStyle.stroke
     ..strokeWidth = width
     ..strokeCap = StrokeCap.round
@@ -128,7 +134,7 @@ class BikeBarPainter extends CustomPainter {
     ..isAntiAlias = true;
 
   Paint _fill([Color? overrideColor]) => Paint()
-    ..color = overrideColor ?? color
+    ..color = (overrideColor ?? _solidColor).withValues(alpha: 1.0)
     ..style = PaintingStyle.fill
     ..isAntiAlias = true;
 
@@ -160,8 +166,8 @@ class BikeBarPainter extends CustomPainter {
         spokePaint,
       );
     }
-    if (accentColor != null) {
-      canvas.drawCircle(hub, 0.85, _fill(accentColor));
+    if (_solidAccentColor != null) {
+      canvas.drawCircle(hub, 0.85, _fill(_solidAccentColor));
     }
   }
 
@@ -834,11 +840,13 @@ class BikeBarBlueprintCard extends StatelessWidget {
     final apple = AppleColors.of(context);
     final effectiveAccent = accentColor ?? apple.accent;
     final isElectric = bikeTypeLabel.toLowerCase().contains('e-');
+    // Deep workshop slate canvas in both light & dark modes so the solid white
+    // bicycle silhouette pops with crisp contrast.
     final baseCanvas =
-        isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6);
+        isDark ? const Color(0xFF20242A) : const Color(0xFF2A313C);
     final canvasBg = accentColor != null
         ? Color.alphaBlend(
-            accentColor!.withValues(alpha: isDark ? 0.14 : 0.08),
+            accentColor!.withValues(alpha: isDark ? 0.16 : 0.18),
             baseCanvas,
           )
         : baseCanvas;
@@ -861,10 +869,10 @@ class BikeBarBlueprintCard extends StatelessWidget {
             Positioned.fill(
               child: CustomPaint(
                 painter: _CadGridPainter(
-                  gridColor: apple.label.withValues(alpha: 0.04),
+                  gridColor: Colors.white.withValues(alpha: 0.055),
                   groundColor: accentColor != null
-                      ? accentColor!.withValues(alpha: 0.35)
-                      : apple.separator,
+                      ? accentColor!.withValues(alpha: 0.45)
+                      : Colors.white.withValues(alpha: 0.18),
                 ),
               ),
             ),
@@ -874,7 +882,7 @@ class BikeBarBlueprintCard extends StatelessWidget {
                 child: BikeBarIcon(
                   style: style,
                   companion: companion,
-                  color: apple.label.withValues(alpha: 0.86),
+                  color: Colors.white,
                   accentColor: effectiveAccent,
                   width: 210,
                   height: height - 38,
@@ -887,12 +895,12 @@ class BikeBarBlueprintCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: apple.groupFill.withValues(alpha: 0.90),
+                  color: Colors.black.withValues(alpha: 0.36),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
                     color: accentColor != null
-                        ? accentColor!.withValues(alpha: 0.40)
-                        : apple.groupBorder,
+                        ? accentColor!.withValues(alpha: 0.45)
+                        : Colors.white.withValues(alpha: 0.14),
                     width: 0.7,
                   ),
                 ),
@@ -903,13 +911,13 @@ class BikeBarBlueprintCard extends StatelessWidget {
                       iconForBikeType(bikeTypeLabel),
                       size: 12,
                       color: accentColor ??
-                          (isElectric ? AppTheme.dueSoonColor : apple.accent),
+                          (isElectric ? AppTheme.dueSoonColor : Colors.white),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       bikeTypeLabel,
-                      style: TextStyle(
-                        color: apple.label,
+                      style: const TextStyle(
+                        color: Colors.white,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -924,14 +932,17 @@ class BikeBarBlueprintCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: apple.groupFill.withValues(alpha: 0.80),
+                  color: Colors.black.withValues(alpha: 0.32),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: apple.groupBorder, width: 0.7),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    width: 0.7,
+                  ),
                 ),
                 child: Text(
                   style.displayName,
                   style: TextStyle(
-                    color: apple.secondaryLabel,
+                    color: Colors.white.withValues(alpha: 0.80),
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1058,11 +1069,13 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
     final isCompact = AdaptiveLayout.isCompact(context);
     final apple = AppleColors.of(context);
     final effectiveAccent = accentColor ?? apple.accent;
+    // Deep workshop slate backdrop in both light & dark modes so the solid
+    // white bicycle diagram and status wear pins always read with high contrast.
     final baseCanvas =
-        isDark ? const Color(0xFF232325) : const Color(0xFFF5F5F7);
+        isDark ? const Color(0xFF20242A) : const Color(0xFF2A313C);
     final canvasBg = accentColor != null
         ? Color.alphaBlend(
-            accentColor!.withValues(alpha: isDark ? 0.12 : 0.07),
+            accentColor!.withValues(alpha: isDark ? 0.16 : 0.18),
             baseCanvas,
           )
         : baseCanvas;
@@ -1100,7 +1113,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                         child: Text(
                           'WORKSHOP DIAGRAM • ${style.displayName.toUpperCase()}',
                           style: TextStyle(
-                            color: apple.secondaryLabel,
+                            color: Colors.white.withValues(alpha: 0.72),
                             fontSize: 10.5,
                             letterSpacing: 0.7,
                             fontWeight: FontWeight.w600,
@@ -1116,13 +1129,13 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: effectiveAccent.withValues(alpha: 0.14),
+                            color: effectiveAccent.withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '+ ${companion.displayName}',
-                            style: TextStyle(
-                              color: effectiveAccent,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1137,7 +1150,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                           ? 'Tap a pin or pill below to inspect'
                           : 'Click a pin to inspect component',
                       style: TextStyle(
-                        color: apple.secondaryLabel,
+                        color: Colors.white.withValues(alpha: 0.62),
                         fontSize: 11,
                       ),
                     ),
@@ -1169,10 +1182,10 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                       Positioned.fill(
                         child: CustomPaint(
                           painter: _CadGridPainter(
-                            gridColor: apple.label.withValues(alpha: 0.04),
+                            gridColor: Colors.white.withValues(alpha: 0.055),
                             groundColor: accentColor != null
-                                ? accentColor!.withValues(alpha: 0.35)
-                                : apple.separator,
+                                ? accentColor!.withValues(alpha: 0.45)
+                                : Colors.white.withValues(alpha: 0.18),
                           ),
                         ),
                       ),
@@ -1185,7 +1198,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                           painter: BikeBarPainter(
                             style: style,
                             companion: companion,
-                            color: apple.label.withValues(alpha: 0.86),
+                            color: Colors.white,
                             accentColor: effectiveAccent,
                             landingGearDeployed: style.hasLandingGear,
                           ),
@@ -1221,47 +1234,20 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                         return Positioned(
                           left: px - pinTouch / 2,
                           top: py - pinTouch / 2,
-                          child: Tooltip(
-                            message:
+                          child: _WorkshopPin(
+                            tooltip:
                                 '${compStats.component.name}$pct\n${compStats.component.category} • ${unit.format(compStats.totalDistanceMeters)}',
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () {
-                                AppHaptics.selection();
-                                onSelectComponent(compStats);
-                              },
-                              child: SizedBox(
-                                width: pinTouch,
-                                height: pinTouch,
-                                child: Center(
-                                  child: Container(
-                                    width: pinVisual,
-                                    height: pinVisual,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: pinColor,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 2,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: pinColor.withValues(alpha: 0.65),
-                                          blurRadius: 8,
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      iconForComponentCategory(
-                                        compStats.component.category,
-                                      ),
-                                      size: isCompact ? 12.5 : 11.5,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            pinTouch: pinTouch,
+                            pinVisual: pinVisual,
+                            pinColor: pinColor,
+                            icon: iconForComponentCategory(
+                              compStats.component.category,
                             ),
+                            iconSize: isCompact ? 12.5 : 11.5,
+                            onTap: () {
+                              AppHaptics.selection();
+                              onSelectComponent(compStats);
+                            },
                           ),
                         );
                       }),
@@ -1413,4 +1399,86 @@ class _CadGridPainter extends CustomPainter {
   bool shouldRepaint(covariant _CadGridPainter oldDelegate) =>
       oldDelegate.gridColor != gridColor ||
       oldDelegate.groundColor != groundColor;
+}
+
+class _WorkshopPin extends StatefulWidget {
+  const _WorkshopPin({
+    required this.tooltip,
+    required this.pinTouch,
+    required this.pinVisual,
+    required this.pinColor,
+    required this.icon,
+    required this.iconSize,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final double pinTouch;
+  final double pinVisual;
+  final Color pinColor;
+  final IconData icon;
+  final double iconSize;
+  final VoidCallback onTap;
+
+  @override
+  State<_WorkshopPin> createState() => _WorkshopPinState();
+}
+
+class _WorkshopPinState extends State<_WorkshopPin> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: widget.pinTouch,
+            height: widget.pinTouch,
+            child: Center(
+              child: AnimatedScale(
+                scale: _hovered ? 1.16 : 1.0,
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOutCubic,
+                  width: widget.pinVisual,
+                  height: widget.pinVisual,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: widget.pinColor,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: _hovered ? 2.4 : 2.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: widget.pinColor.withValues(
+                          alpha: _hovered ? 0.85 : 0.60,
+                        ),
+                        blurRadius: _hovered ? 12 : 7,
+                        spreadRadius: _hovered ? 1 : 0,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    widget.icon,
+                    size: widget.iconSize,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

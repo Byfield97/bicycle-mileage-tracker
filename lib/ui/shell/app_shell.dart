@@ -14,6 +14,7 @@ import '../screens/rides_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/strava_import_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_notifications.dart';
 import '../widgets/bicycle_app_icon.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/component_dialogs.dart';
@@ -148,6 +149,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         alertsEnabled: ref.read(alertsEnabledProvider),
         dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
         dueSoonThreshold: ref.read(dueSoonThresholdPctProvider) / 100.0,
+        bellStyle: ref.read(resolvedBellSoundProvider).channelKey,
       );
     } catch (_) {
       // Background auto-import errors should never interrupt active use.
@@ -162,6 +164,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final unit = ref.read(distanceUnitProvider);
     final alertsEnabled = ref.read(alertsEnabledProvider);
     final dockBadgeEnabled = ref.read(dockBadgeEnabledProvider);
+    final bellStyle = ref.read(resolvedBellSoundProvider).channelKey;
     unawaited(
       alertService
           .evaluateAndNotify(
@@ -169,6 +172,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             unit: unit,
             alertsEnabled: alertsEnabled,
             dockBadgeEnabled: dockBadgeEnabled,
+            bellStyle: bellStyle,
           )
           .then<void>((_) {}, onError: (_) {}),
     );
@@ -254,36 +258,41 @@ class _AppShellState extends ConsumerState<AppShell> {
               backgroundColor: AppTheme.hasNativeVibrancy
                   ? Colors.transparent
                   : apple.sidebarFallback,
-              body: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              body: Stack(
                 children: [
-                  _SourceListSidebar(
-                    selectedIndex: navIndex,
-                    alertCount: alertCount,
-                    overdueCount: fleet?.overdueCount ?? 0,
-                    lifetimeDistanceLabel: fleet == null
-                        ? '—'
-                        : unit.format(fleet.totalDistanceMeters),
-                    activeBikeCount: fleet?.activeBikeCount ?? 0,
-                    onSelect: goTo,
-                  ),
-                  Expanded(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: apple.contentBackground,
-                        border: Border(
-                          left: BorderSide(
-                            color: apple.separator,
-                            width: 0.6,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SourceListSidebar(
+                        selectedIndex: navIndex,
+                        alertCount: alertCount,
+                        overdueCount: fleet?.overdueCount ?? 0,
+                        lifetimeDistanceLabel: fleet == null
+                            ? '—'
+                            : unit.format(fleet.totalDistanceMeters),
+                        activeBikeCount: fleet?.activeBikeCount ?? 0,
+                        onSelect: goTo,
+                      ),
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: apple.contentBackground,
+                            border: Border(
+                              left: BorderSide(
+                                color: apple.separator,
+                                width: 0.6,
+                              ),
+                            ),
+                          ),
+                          child: IndexedStack(
+                            index: navIndex,
+                            children: _screens,
                           ),
                         ),
                       ),
-                      child: IndexedStack(
-                        index: navIndex,
-                        children: _screens,
-                      ),
-                    ),
+                    ],
                   ),
+                  const AppToastOverlay(bottomInset: 18),
                 ],
               ),
             );
@@ -293,12 +302,17 @@ class _AppShellState extends ConsumerState<AppShell> {
           return Scaffold(
             extendBody: true,
             backgroundColor: apple.groupedBackground,
-            body: SafeArea(
-              bottom: false,
-              child: IndexedStack(
-                index: navIndex,
-                children: _screens,
-              ),
+            body: Stack(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: IndexedStack(
+                    index: navIndex,
+                    children: _screens,
+                  ),
+                ),
+                const AppToastOverlay(bottomInset: 98),
+              ],
             ),
             bottomNavigationBar: IOSWorkshopBottomBar(
               selectedNavIndex: navIndex,
@@ -608,19 +622,40 @@ class _SourceListSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title-bar band under the traffic lights (draggable on macOS).
+          // Title-bar band under the traffic lights (draggable on macOS) with
+          // sidebar notification bell on the trailing edge.
           SizedBox(
             height: mac ? kMacToolbarHeight : 64,
             child: mac
-                ? const WindowDragArea()
+                ? const Stack(
+                    children: [
+                      Positioned.fill(child: WindowDragArea()),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SidebarNotificationBell(),
+                        ),
+                      ),
+                    ],
+                  )
                 : Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-                    child: Text(
-                      'VeloTracker',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                    padding: const EdgeInsets.fromLTRB(18, 16, 10, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'VeloTracker',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SidebarNotificationBell(),
+                      ],
                     ),
                   ),
           ),
@@ -734,17 +769,20 @@ class _SidebarRowState extends State<_SidebarRow> {
     final bg = widget.selected
         ? apple.sidebarSelection
         : _hovered
-            ? apple.sidebarSelection.withValues(alpha: 0.45)
+            ? apple.hoverFill
             : Colors.transparent;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(

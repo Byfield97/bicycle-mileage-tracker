@@ -11,6 +11,7 @@ import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
 import 'cycling_visuals.dart';
+import 'liquid_glass_dropdown.dart';
 import 'status_badges.dart';
 
 Future<int?> showComponentEditorDialog(
@@ -374,20 +375,18 @@ class _ComponentEditorDialogState
           (v == null || v.trim().isEmpty) ? 'Name is required' : null,
     );
 
-    final categoryField = DropdownButtonFormField<String>(
-      initialValue: _category,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Category'),
+    final categoryField = LiquidGlassDropdown<String>(
+      label: 'Category',
+      value: _category,
       items: kComponentCategories
           .map(
-            (c) => DropdownMenuItem(
+            (c) => LiquidGlassMenuItem(
               value: c.name,
-              child: Text(c.name, overflow: TextOverflow.ellipsis),
+              label: c.name,
             ),
           )
           .toList(),
       onChanged: (v) {
-        if (v == null) return;
         setState(() {
           _category = v;
           if (!_userEditedInterval) {
@@ -401,9 +400,12 @@ class _ComponentEditorDialogState
       },
     );
 
+    final fieldRadius = BorderRadius.circular(
+      AppTheme.isMacStyle(Theme.of(context).platform) ? 6 : 10,
+    );
     final installDateField = InkWell(
       onTap: _pickInstallDate,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: fieldRadius,
       child: InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Date Installed *',
@@ -671,7 +673,9 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
             const SizedBox(height: 12),
             InkWell(
               onTap: _pickDate,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(
+                AppTheme.isMacStyle(Theme.of(context).platform) ? 6 : 10,
+              ),
               child: InputDecorator(
                 decoration: const InputDecoration(
                   labelText: 'Service Date',
@@ -844,7 +848,9 @@ class _RetireReplaceDialogState extends ConsumerState<_RetireReplaceDialog> {
             const SizedBox(height: 14),
             InkWell(
               onTap: _pickRetireDate,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(
+                AppTheme.isMacStyle(Theme.of(context).platform) ? 6 : 10,
+              ),
               child: InputDecorator(
                 decoration: const InputDecoration(
                   labelText: 'Date Retired',
@@ -1442,17 +1448,16 @@ class _TransferComponentDialogState
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
-          DropdownButtonFormField<int>(
-            initialValue: bikes.any((b) => b.id == _targetBikeId)
+          LiquidGlassDropdown<int?>(
+            label: 'Destination Bicycle',
+            value: bikes.any((b) => b.id == _targetBikeId)
                 ? _targetBikeId
                 : (bikes.isNotEmpty ? bikes.first.id : null),
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Destination Bicycle'),
             items: bikes
                 .map(
-                  (b) => DropdownMenuItem(
+                  (b) => LiquidGlassMenuItem<int?>(
                     value: b.id,
-                    child: Text(b.name, overflow: TextOverflow.ellipsis),
+                    label: b.name,
                   ),
                 )
                 .toList(),
@@ -1461,7 +1466,9 @@ class _TransferComponentDialogState
           const SizedBox(height: 12),
           InkWell(
             onTap: _pickDate,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(
+              AppTheme.isMacStyle(Theme.of(context).platform) ? 6 : 10,
+            ),
             child: InputDecorator(
               decoration: const InputDecoration(
                 labelText: 'Transfer Date',
@@ -1688,7 +1695,9 @@ class _StarterComponentKitDialogState
               Expanded(
                 child: InkWell(
                   onTap: _pickDate,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.isMacStyle(Theme.of(context).platform) ? 6 : 10,
+                  ),
                   child: InputDecorator(
                     decoration: const InputDecoration(
                       labelText: 'Shared Install Date',

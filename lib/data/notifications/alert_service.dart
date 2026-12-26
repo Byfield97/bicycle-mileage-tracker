@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/models/mileage_stats.dart';
 
@@ -13,12 +14,17 @@ class MaintenanceNotificationMessage {
     required this.title,
     required this.subtitle,
     required this.body,
+    this.bellStyle,
   });
 
   final String id;
   final String title;
   final String subtitle;
   final String body;
+
+  /// Optional BikeBar bell style storage key (e.g. `'classic'`, `'tarranT1Pro'`),
+  /// `'silent'` to mute sound, or `null` to use the OS default sound.
+  final String? bellStyle;
 }
 
 /// Abstract transport for sending OS notifications and updating Dock badges
@@ -63,11 +69,27 @@ class NativeNotificationTransport implements NotificationTransport {
         'title': message.title,
         'subtitle': message.subtitle,
         'body': message.body,
+        if (message.bellStyle != null) 'bellStyle': message.bellStyle,
       });
     } on MissingPluginException {
       // Ignore in headless tests.
     } on PlatformException {
       // Ignore OS notification errors so syncs never fail.
+    }
+  }
+
+  /// Synthesizes and plays the exact BikeBar bicycle bell for [styleKey]
+  /// (`classic`, `road`, `mtb`, `longTailCargo`, `tarranT1Pro`,
+  /// `univegaGranTurismo`) natively via NSSound (macOS) or AVAudioPlayer (iOS).
+  static Future<void> playBellSound(String styleKey) async {
+    if (!(Platform.isMacOS || Platform.isIOS)) return;
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    try {
+      await _channel.invokeMethod<void>('playBellSound', {'style': styleKey});
+    } on MissingPluginException {
+      // Ignore in headless tests.
+    } on PlatformException {
+      // Ignore audio device errors.
     }
   }
 
@@ -107,15 +129,19 @@ class AlertService {
     await _transport.setDockBadge(dockBadgeEnabled ? alertCount : 0);
   }
 
-  Future<void> sendTestNotification() async {
+  Future<void> playBell(BikeBarStyle style) =>
+      NativeNotificationTransport.playBellSound(style.storageKey);
+
+  Future<void> sendTestNotification({String? bellStyle}) async {
     await _transport.requestPermission();
     await _transport.showNotification(
-      const MaintenanceNotificationMessage(
+      MaintenanceNotificationMessage(
         id: 'bicycle_mileage_test_alert',
         title: 'Maintenance Alerts Active',
         subtitle: 'VeloTracker',
         body:
             'You will be notified whenever a ride pushes a component past its service threshold.',
+        bellStyle: bellStyle,
       ),
     );
   }
@@ -128,6 +154,7 @@ class AlertService {
     required DistanceUnit unit,
     required bool alertsEnabled,
     required bool dockBadgeEnabled,
+    String? bellStyle,
   }) async {
     await syncDockBadge(
       alertCount: fleet.totalAlertsCount,
@@ -185,6 +212,7 @@ class AlertService {
         subtitle: '${alert.bike.name} • ${comp.category}',
         body:
             '${unit.format(stats.distanceSinceServiceMeters)} of ${unit.format(interval, decimals: 0)} ($pct% wear).',
+        bellStyle: sent.isEmpty ? bellStyle : 'silent',
       );
 
       await _transport.showNotification(msg);

@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import 'accent_color_picker.dart';
 import 'bike_bar_icons.dart';
 import 'bike_photo_widget.dart';
+import 'liquid_glass_dropdown.dart';
 
 Future<int?> showBikeEditorDialog(
   BuildContext context,
@@ -325,12 +326,27 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
             const SizedBox(height: 16),
 
             // BikeBar Icon & Diagram Style Picker (responsive 2-col on iPhone, 3-col on Mac)
-            Text(
-              'Icon & Workshop Diagram Style (BikeBar)',
-              style: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Icon, Diagram & Bell Style (BikeBar)',
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                TextButton.icon(
+                  onPressed: () => ref
+                      .read(alertServiceProvider)
+                      .playBell(_iconStyle),
+                  icon: const Icon(Icons.volume_up_rounded, size: 15),
+                  label: Text(_iconStyle.bellDisplayName),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             LayoutBuilder(
@@ -344,51 +360,70 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                   runSpacing: gap,
                   children: BikeBarStyle.values.map((style) {
                     final selected = style == _iconStyle;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        AppHaptics.selection();
-                        setState(() {
-                          _iconStyle = style;
-                          _userManuallyPickedIcon = true;
-                          if (!style.supportsCompanion) {
-                            _iconCompanion = BikeBarCompanion.none;
-                          }
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        width: cardW,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? (_accentColor ?? scheme.primary)
-                                  .withValues(alpha: 0.14)
-                              : scheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            width: selected ? 1.6 : 0.8,
+                    return Material(
+                      type: MaterialType.transparency,
+                      borderRadius: BorderRadius.circular(10),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          AppHaptics.selection();
+                          setState(() {
+                            _iconStyle = style;
+                            _userManuallyPickedIcon = true;
+                            if (!style.supportsCompanion) {
+                              _iconCompanion = BikeBarCompanion.none;
+                            }
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          width: cardW,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
                             color: selected
                                 ? (_accentColor ?? scheme.primary)
-                                : scheme.outlineVariant,
+                                    .withValues(alpha: 0.14)
+                                : scheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              width: selected ? 1.6 : 0.8,
+                              color: selected
+                                  ? (_accentColor ?? scheme.primary)
+                                  : scheme.outlineVariant,
+                            ),
                           ),
-                        ),
-                        child: Column(
+                          child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            BikeBarIcon(
-                              style: style,
-                              companion: selected
-                                  ? _iconCompanion
-                                  : BikeBarCompanion.none,
-                              color: scheme.onSurface,
-                              accentColor: _accentColor ?? scheme.primary,
-                              width: 76,
-                              height: 34,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Color.alphaBlend(
+                                  (_accentColor ?? scheme.primary)
+                                      .withValues(alpha: selected ? 0.22 : 0.10),
+                                  const Color(0xFF242A33),
+                                ),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: BikeBarIcon(
+                                style: style,
+                                companion: selected
+                                    ? _iconCompanion
+                                    : BikeBarCompanion.none,
+                                color: Colors.white,
+                                accentColor: _accentColor ?? scheme.primary,
+                                width: 72,
+                                height: 32,
+                              ),
                             ),
                             const SizedBox(height: 5),
                             Text(
@@ -407,7 +442,8 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                           ],
                         ),
                       ),
-                    );
+                    ),
+                  );
                   }).toList(),
                 );
               },
@@ -545,21 +581,14 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
     );
   }
 
-  Widget _buildYearField() => DropdownButtonFormField<int?>(
-        initialValue: _modelYear,
-        isExpanded: true,
-        menuMaxHeight: 320,
-        decoration: const InputDecoration(labelText: 'Year'),
+  Widget _buildYearField() => LiquidGlassDropdown<int?>(
+        label: 'Year',
+        value: _modelYear,
+        maxMenuHeight: 320,
         items: [
-          const DropdownMenuItem<int?>(
-            value: null,
-            child: Text('—', overflow: TextOverflow.ellipsis),
-          ),
+          const LiquidGlassMenuItem<int?>(value: null, label: '—'),
           ..._availableYears.map(
-            (y) => DropdownMenuItem<int?>(
-              value: y,
-              child: Text('$y', overflow: TextOverflow.ellipsis),
-            ),
+            (y) => LiquidGlassMenuItem<int?>(value: y, label: '$y'),
           ),
         ],
         onChanged: (v) => setState(() => _modelYear = v),
@@ -583,23 +612,15 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
         ),
       );
 
-  Widget _buildTypeField() => DropdownButtonFormField<String>(
-        initialValue: _bikeType,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Type'),
+  Widget _buildTypeField() => LiquidGlassDropdown<String>(
+        label: 'Type',
+        value: _bikeType,
         items: kBikeTypes
-            .map(
-              (t) => DropdownMenuItem(
-                value: t,
-                child: Text(t, overflow: TextOverflow.ellipsis),
-              ),
-            )
+            .map((t) => LiquidGlassMenuItem(value: t, label: t))
             .toList(),
         onChanged: (v) {
-          if (v != null) {
-            setState(() => _bikeType = v);
-            _maybeAutoUpdateIconStyle();
-          }
+          setState(() => _bikeType = v);
+          _maybeAutoUpdateIconStyle();
         },
       );
 

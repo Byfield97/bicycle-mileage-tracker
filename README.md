@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Byfield97/velotracker/releases/latest">
-    <strong>⬇ Download Latest macOS Release (v1.2.3)</strong>
+    <strong>⬇ Download Latest macOS Release (v1.2.4)</strong>
   </a>
 </p>
 
@@ -40,11 +40,13 @@
 
 ## Features
 
-- **Native macOS Look & Feel + Adaptive iOS Layout:** Real macOS sidebar vibrancy (`NSVisualEffectView`), unified transparent title bar & toolbar, native macOS menu bar, System Settings-style grouped controls, automatic **Light & Dark Mode**, and an adaptive iOS frosted-glass layout for compact screens.
+- **Native macOS Look & Feel + Liquid Glass Controls:** Real macOS sidebar vibrancy (`NSVisualEffectView`), unified transparent title bar & toolbar, native macOS menu bar, translucent Liquid Glass pop-up dropdowns & action menus with frosted `BackdropFilter` popovers and keyboard navigation, gradual hover states in Light & Dark Mode, and an adaptive iOS frosted-glass layout for compact screens.
 - **Custom App & Per-Bike Accent Colors:** Follow your macOS System Settings accent color or pick a custom app accent in **Settings → Appearance**. Assign each bicycle its own custom paint/accent color (12 presets or full HSL + `#RRGGBB` hex picker) to personalize its BikeBar diagram, Quiver card, badges, and per-bike mileage chart—synced automatically across devices.
 - **Dynamic Bicycle App Icon:** Ships with an Apple-native bicycle app icon across macOS & iOS, plus live macOS Dock icon customization under **Settings → Appearance → App Icon**. Star any bicycle as your **Favorite Bike** to match the Dock icon's bicycle silhouette & cargo companion, and set the background to follow your **App Accent**, your **Favorite Bike's color**, or default **Apple Blue**.
+- **BikeBar Synthesized Bicycle Bell Sounds:** All 6 synthesized bicycle bells ported 1:1 from [Mac-Bike-Bar](https://github.com/Byfield97/Mac-Bike-Bar) (*Bright Brass Ding*, *Titanium Ting-Ting*, *Trail Brass Clink-Clink*, *Cruiser Twin Ding-Dong*, *Electric Smart Chime*, and *Vintage 70s Steel Ding*) are mapped to their matching bicycle styles. Notifications automatically ring your **Favorite Bike's** bell, or pick & audition any custom bell (or **Silent**) under **Settings → Maintenance Alerts → Notification Bell Sound**.
+- **Sidebar Notification Center & Lower-Right Liquid Glass Toasts:** Compact frosted lower-right boxed toast popups (pausing auto-dismiss on hover) paired with a sidebar **Notification Bell** popover listing active maintenance alerts and recent sync/app activity.
 - **Automated Strava & Ride with GPS (RWGPS) Import:** Pull new cycling activities directly from the **Strava API v3** (local `localhost` OAuth loopback + automatic token refresh) or **Ride with GPS API v1** (API Key + Auth Token or one-time credential exchange—password never stored) with zero intermediary servers. Supports scheduled background polling, optional default bike routing, and seamless deduplication against existing CSV imports.
-- **Native Maintenance Alerts & App Icon Badge:** Built-in Apple `UNUserNotificationCenter` notifications fire once per service cycle whenever a ride pushes a component past its configurable **Due Soon** threshold (`75%`, `80%`, `85%`, or `90%`) or **Overdue** (`100%+`), paired with a live macOS Dock / iOS app icon alert badge.
+- **Native Maintenance Alerts & App Icon Badge:** Built-in Apple `UNUserNotificationCenter` notifications fire once per service cycle whenever a ride pushes a component past its configurable **Due Soon** threshold (`75%`, `80%`, `85%`, or `90%`) or **Overdue** (`100%+`), paired with a live macOS Dock / iOS app icon alert badge and your BikeBar bell sound.
 - **BikeBar Icons, Cargo Companions & Interactive Workshop Diagrams:** All 6 vector bicycle styles ported 1:1 from [Mac-Bike-Bar](https://github.com/Byfield97/Mac-Bike-Bar) (**Classic**, **Road Bike**, **MTB**, **Long-Tail Cargo**, **Tarran T1 Pro**, and **Univega Gran Turismo**) plus 7 **Cargo & Companions** (**None**, **Dog**, **Cat**, **Dog & Cat**, **Kid**, **Groceries**, **Cargo Boxes**). Click live color-coded wear pins directly on each bike's interactive workshop diagram to inspect or service components.
 - **Strava `.csv` Import Wizard:** Drag-and-drop or browse for Strava's `activities.csv` bulk export. Automatically filters cycling activities, resolves Strava's duplicate `Distance` columns (km vs meters), maps `Activity Gear` to existing or newly created bicycles, and deduplicates re-imports by `Activity ID`.
 - **Annual & Overall Lifetime Mileage:** Interactive fleet-wide and per-bicycle year-by-year bar charts highlighting your peak season, climbing elevation (`↑`), average ride distance, pre-logged baseline mileage, and one-click jump into that year's rides.
@@ -55,9 +57,9 @@
 
 ---
 
-## Installing the macOS App (v1.2.3)
+## Installing the macOS App (v1.2.4)
 
-1. Download **`VeloTracker-v1.2.3-macOS.zip`** from the [Releases page](https://github.com/Byfield97/velotracker/releases/latest).
+1. Download **`VeloTracker-v1.2.4-macOS.zip`** from the [Releases page](https://github.com/Byfield97/velotracker/releases/latest).
 2. Unzip the archive and drag **`VeloTracker.app`** into your `/Applications` folder.
 3. Because this release is not notarized with a paid Apple Developer certificate, on first launch **right-click `VeloTracker.app` → Open** (or click **Open Anyway** in **System Settings → Privacy & Security**).
 
@@ -82,9 +84,11 @@
 - **Move Bike & Retire/Swap:** Open **Details & History** on any component to **Move Bike** (transfers the part to another bicycle while preserving its exact mileage earned on the previous bike) or **Retire & Swap** (retires the worn part and installs its replacement in one atomic step).
 - **Maintenance Alerts:** Enable native macOS/iOS notifications and the live Dock icon alert badge under **Settings → Maintenance Alerts**, and tune your **Due Soon** warning threshold (`75%`–`90%`).
 
-### 4. Customize the App Accent & Dynamic macOS Dock Icon
+### 4. Customize the App Accent, Dynamic macOS Dock Icon & BikeBar Bell Sounds
 - **App Accent Color:** Under **Settings → Appearance**, follow your macOS System Settings accent color or pick a custom swatch / hex color.
 - **Dynamic Bicycle App Icon:** Star any bike in **Bicycles** (or select it in **Settings → Appearance → App Icon → Favorite Bike**). Choose whether the live macOS Dock icon displays your **Favorite Bike** silhouette & companion or the **Default Road** bike, and whether the icon background matches your **App Accent**, **Bike Color**, or default **Apple Blue**. *(Note: macOS displays the bundled static blue Road Bike icon in Finder when quit and updates the Dock & Cmd-Tab icon live whenever the app is running.)*
+- **BikeBar Notification Bell Sound:** By default, VeloTracker rings your starred **Favorite Bike's** synthesized BikeBar bell for maintenance alerts and in-app notifications. To override it, open **Settings → Maintenance Alerts → Notification Bell Sound**, choose any of the 6 BikeBar bells (or **Silent**), and click **Test Bell**—or audition a bike's bell directly from **Add/Edit Bicycle** or its `⋮` **Ring Bell** menu.
+- **Notification Center:** Click the **bell icon** at the top of the sidebar anytime to inspect active maintenance alerts or review recent sync & app activity.
 
 ### 5. Cloud Sync & Backups
 - **iCloud Drive Sync:** Under **Settings → Cloud Sync & Backups**, select your iCloud Drive folder once (stored via a macOS security-scoped bookmark) and click **Sync Now**—or enable **Auto-sync on app launch** to keep Macs in sync automatically.

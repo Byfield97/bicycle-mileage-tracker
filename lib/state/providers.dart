@@ -27,6 +27,8 @@ const String kDefaultImportBikeIdKey = 'default_import_bike_id';
 const String kFavoriteBikeIdKey = 'favorite_bike_id';
 const String kAppIconBikeModeKey = 'app_icon_bike_mode';
 const String kAppIconColorModeKey = 'app_icon_color_mode';
+const String kNotificationBellSoundKey = 'notification_bell_sound';
+const String kBellSoundSilentKey = 'silent';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -512,6 +514,129 @@ final resolvedAppIconConfigProvider = Provider<AppIconConfig>((ref) {
     style: style,
     companion: companion,
     backgroundColor: bgColor,
+    favoriteBikeName: favoriteBike?.name,
+  );
+});
+
+/// Optional custom BikeBar bell sound override for notifications.
+/// - `null`: Follow the starred Favorite Bike's BikeBar style (defaults to
+///   [BikeBarStyle.classic] when no favorite bike is set).
+/// - `kBellSoundSilentKey` (`'silent'`): Mute notification bell sounds.
+/// - Any [BikeBarStyle.storageKey]: Override with that specific bell sound.
+class NotificationBellOverrideNotifier extends Notifier<String?> {
+  bool _mutated = false;
+
+  @override
+  String? build() {
+    _mutated = false;
+    _load();
+    return null;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_mutated || !ref.mounted) return;
+      final saved = prefs.getString(kNotificationBellSoundKey);
+      if (saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setOverride(String? styleKey) async {
+    _mutated = true;
+    state = styleKey;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (styleKey == null || styleKey.isEmpty) {
+        await prefs.remove(kNotificationBellSoundKey);
+      } else {
+        await prefs.setString(kNotificationBellSoundKey, styleKey);
+      }
+    } catch (_) {}
+  }
+}
+
+final notificationBellOverrideProvider =
+    NotifierProvider<NotificationBellOverrideNotifier, String?>(
+  NotificationBellOverrideNotifier.new,
+);
+
+class ResolvedBellSound {
+  const ResolvedBellSound({
+    required this.style,
+    required this.isCustomOverride,
+    required this.isSilent,
+    this.favoriteBikeName,
+  });
+
+  /// Active bell sound style to synthesize, or `null` when muted.
+  final BikeBarStyle? style;
+  final bool isCustomOverride;
+  final bool isSilent;
+  final String? favoriteBikeName;
+
+  /// Wire key passed to native notification & audio bridges.
+  String get channelKey => isSilent || style == null
+      ? kBellSoundSilentKey
+      : style!.storageKey;
+
+  String get summarySubtitle {
+    if (isSilent || style == null) {
+      return 'Bell sounds are muted for in-app and maintenance notifications.';
+    }
+    if (isCustomOverride) {
+      return 'Custom override: ${style!.bellDisplayName} (${style!.bellDescription}).';
+    }
+    if (favoriteBikeName != null) {
+      return 'Matching $favoriteBikeName → ${style!.bellDisplayName} (${style!.displayName}).';
+    }
+    return 'No favorite bike set — using ${style!.bellDisplayName} (${style!.displayName}).';
+  }
+}
+
+/// Resolves which BikeBar bicycle bell sound should ring for notifications.
+final resolvedBellSoundProvider = Provider<ResolvedBellSound>((ref) {
+  final overrideKey = ref.watch(notificationBellOverrideProvider);
+  final favId = ref.watch(favoriteBikeIdProvider);
+  final bikes = ref.watch(bikesStreamProvider).value ?? const <Bike>[];
+
+  Bike? favoriteBike;
+  if (favId != null) {
+    for (final b in bikes) {
+      if (b.id == favId) {
+        favoriteBike = b;
+        break;
+      }
+    }
+  }
+
+  if (overrideKey == kBellSoundSilentKey) {
+    return ResolvedBellSound(
+      style: null,
+      isCustomOverride: true,
+      isSilent: true,
+      favoriteBikeName: favoriteBike?.name,
+    );
+  }
+
+  final explicit = BikeBarStyle.tryFromStorageKey(overrideKey);
+  if (explicit != null) {
+    return ResolvedBellSound(
+      style: explicit,
+      isCustomOverride: true,
+      isSilent: false,
+      favoriteBikeName: favoriteBike?.name,
+    );
+  }
+
+  final resolvedStyle = favoriteBike != null
+      ? resolveBikeBarStyle(favoriteBike)
+      : BikeBarStyle.classic;
+
+  return ResolvedBellSound(
+    style: resolvedStyle,
+    isCustomOverride: false,
+    isSilent: false,
     favoriteBikeName: favoriteBike?.name,
   );
 });

@@ -12,6 +12,7 @@ import '../adaptive/pull_to_refresh_sync.dart';
 import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/accent_color_picker.dart';
+import '../widgets/app_notifications.dart';
 import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
@@ -44,6 +45,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
                 dueSoonThreshold:
                     ref.read(dueSoonThresholdPctProvider) / 100.0,
+                bellStyle: ref.read(resolvedBellSoundProvider).channelKey,
               );
       if (!mounted) return;
       final totalNew = results.fold<int>(0, (sum, r) => sum + r.ridesInserted);
@@ -54,11 +56,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ? 'No ride provider connected. Configure Strava or RWGPS in Settings.'
           : '$providers synced: $totalNew new ${totalNew == 1 ? 'ride' : 'rides'}'
               '${totalAlerts > 0 ? ', $totalAlerts maintenance ${totalAlerts == 1 ? 'alert' : 'alerts'}' : ''}.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      showAppToast(
+        context,
+        msg,
+        kind: results.isEmpty
+            ? AppNotificationKind.info
+            : AppNotificationKind.success,
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ride sync failed: $e')),
+      showAppToast(
+        context,
+        'Ride sync failed: $e',
+        kind: AppNotificationKind.error,
       );
     } finally {
       if (mounted) setState(() => _syncingRides = false);

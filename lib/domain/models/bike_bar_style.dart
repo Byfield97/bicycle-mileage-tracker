@@ -1,10 +1,12 @@
 import '../../data/database/app_database.dart';
 
-/// Bicycle icon & diagram styles ported 1:1 from Mac BikeBar.
+/// Bicycle icon, workshop diagram & bell sound styles ported 1:1 from Mac BikeBar.
 enum BikeBarStyle {
   classic(
     storageKey: 'classic',
     displayName: 'Classic',
+    bellDisplayName: 'Bright Brass Ding',
+    bellDescription: 'Original bright brass single "ding!"',
     designWidth: 30.0,
     designHeight: 18.0,
     supportsCompanion: false,
@@ -13,6 +15,8 @@ enum BikeBarStyle {
   road(
     storageKey: 'road',
     displayName: 'Road Bike',
+    bellDisplayName: 'Titanium Ting-Ting',
+    bellDescription: 'Minimalist high-pitched crystalline double "ting-ting!"',
     designWidth: 30.0,
     designHeight: 18.0,
     supportsCompanion: false,
@@ -21,6 +25,8 @@ enum BikeBarStyle {
   mtb(
     storageKey: 'mtb',
     displayName: 'MTB',
+    bellDisplayName: 'Trail Brass Clink-Clink',
+    bellDescription: 'Rugged brass trail bell with warm beating overtones',
     designWidth: 32.0,
     designHeight: 18.0,
     supportsCompanion: false,
@@ -29,6 +35,8 @@ enum BikeBarStyle {
   longTailCargo(
     storageKey: 'longTailCargo',
     displayName: 'Long-Tail Cargo',
+    bellDisplayName: 'Cruiser Twin Ding-Dong',
+    bellDescription: 'Oversized C6 → G#5 major-third twin brass domes',
     designWidth: 36.0,
     designHeight: 18.0,
     supportsCompanion: true,
@@ -37,6 +45,8 @@ enum BikeBarStyle {
   tarranT1Pro(
     storageKey: 'tarranT1Pro',
     displayName: 'Tarran T1 Pro',
+    bellDisplayName: 'Electric Smart Chime',
+    bellDescription: 'Clean ascending E6 → B6 fifth with glassy shimmer',
     designWidth: 38.0,
     designHeight: 18.0,
     supportsCompanion: true,
@@ -45,6 +55,8 @@ enum BikeBarStyle {
   univegaGranTurismo(
     storageKey: 'univegaGranTurismo',
     displayName: 'Univega Gran Turismo',
+    bellDisplayName: 'Vintage 70s Steel Ding',
+    bellDescription: 'Warm aged-brass sidepull "ding-DING!" shimmer',
     designWidth: 34.0,
     designHeight: 18.0,
     supportsCompanion: false,
@@ -54,6 +66,8 @@ enum BikeBarStyle {
   const BikeBarStyle({
     required this.storageKey,
     required this.displayName,
+    required this.bellDisplayName,
+    required this.bellDescription,
     required this.designWidth,
     required this.designHeight,
     required this.supportsCompanion,
@@ -62,6 +76,8 @@ enum BikeBarStyle {
 
   final String storageKey;
   final String displayName;
+  final String bellDisplayName;
+  final String bellDescription;
   final double designWidth;
   final double designHeight;
   final bool supportsCompanion;

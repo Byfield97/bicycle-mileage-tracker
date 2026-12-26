@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/database/app_database.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
+import '../theme/app_theme.dart';
+import 'liquid_glass_dropdown.dart';
 
 const List<String> kRideActivityTypes = [
   'Ride',
@@ -208,20 +210,18 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<int>(
-                    initialValue: bikes.any((b) => b.id == _selectedBikeId)
-                        ? _selectedBikeId
+                  LiquidGlassDropdown<int>(
+                    label: 'Bicycle *',
+                    value: bikes.any((b) => b.id == _selectedBikeId)
+                        ? _selectedBikeId!
                         : bikes.first.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Bicycle *'),
                     items: bikes
                         .map(
-                          (b) => DropdownMenuItem(
+                          (b) => LiquidGlassMenuItem(
                             value: b.id,
-                            child: Text(
-                              b.isArchived ? '${b.name} (Archived)' : b.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            label: b.isArchived
+                                ? '${b.name} (Archived)'
+                                : b.name,
                           ),
                         )
                         .toList(),
@@ -262,7 +262,11 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
                       Expanded(
                         child: InkWell(
                           onTap: _pickDate,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.isMacStyle(Theme.of(context).platform)
+                                ? 6
+                                : 10,
+                          ),
                           child: InputDecorator(
                             decoration: const InputDecoration(
                               labelText: 'Ride Date *',
@@ -318,22 +322,13 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: _activityType,
-                    isExpanded: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Activity Type'),
+                  LiquidGlassDropdown<String>(
+                    label: 'Activity Type',
+                    value: _activityType,
                     items: _activityTypeOptions
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t,
-                            child: Text(t, overflow: TextOverflow.ellipsis),
-                          ),
-                        )
+                        .map((t) => LiquidGlassMenuItem(value: t, label: t))
                         .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => _activityType = v);
-                    },
+                    onChanged: (v) => setState(() => _activityType = v),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(

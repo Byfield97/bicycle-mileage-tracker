@@ -86,49 +86,33 @@ class AccentColorPickerRow extends StatelessWidget {
         // Default / Follow System swatch
         Tooltip(
           message: defaultLabel,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+          child: _HoverPill(
+            selected: selectedColor == null,
+            activeColor: defaultColor,
             onTap: () => onChanged(null),
-            child: Container(
-              height: 26,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              decoration: BoxDecoration(
-                color: selectedColor == null
-                    ? defaultColor.withValues(alpha: 0.14)
-                    : apple.controlFill,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: selectedColor == null
-                      ? defaultColor
-                      : apple.controlBorder,
-                  width: selectedColor == null ? 1.5 : 0.8,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: defaultColor,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 11,
-                    height: 11,
-                    decoration: BoxDecoration(
-                      color: defaultColor,
-                      shape: BoxShape.circle,
-                    ),
+                const SizedBox(width: 5),
+                Text(
+                  defaultLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selectedColor == null
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: selectedColor == null ? defaultColor : apple.label,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    defaultLabel,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: selectedColor == null
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color:
-                          selectedColor == null ? defaultColor : apple.label,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -143,8 +127,9 @@ class AccentColorPickerRow extends StatelessWidget {
         // Custom color button (shows active custom color when chosen)
         Tooltip(
           message: 'Pick any custom color',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(13),
+          child: _HoverPill(
+            selected: isCustomColor,
+            activeColor: isCustomColor ? selectedColor! : apple.accent,
             onTap: () async {
               final picked = await showCustomColorPickerDialog(
                 context,
@@ -154,57 +139,43 @@ class AccentColorPickerRow extends StatelessWidget {
                 onChanged(picked);
               }
             },
-            child: Container(
-              height: 26,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              decoration: BoxDecoration(
-                color: isCustomColor
-                    ? selectedColor!.withValues(alpha: 0.14)
-                    : apple.controlFill,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: isCustomColor ? selectedColor! : apple.controlBorder,
-                  width: isCustomColor ? 1.5 : 0.8,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isCustomColor ? selectedColor : null,
+                    gradient: isCustomColor
+                        ? null
+                        : const SweepGradient(
+                            colors: [
+                              Color(0xFFFF3B30),
+                              Color(0xFFFF9500),
+                              Color(0xFF34C759),
+                              Color(0xFF007AFF),
+                              Color(0xFFAF52DE),
+                              Color(0xFFFF3B30),
+                            ],
+                          ),
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isCustomColor ? selectedColor : null,
-                      gradient: isCustomColor
-                          ? null
-                          : const SweepGradient(
-                              colors: [
-                                Color(0xFFFF3B30),
-                                Color(0xFFFF9500),
-                                Color(0xFF34C759),
-                                Color(0xFF007AFF),
-                                Color(0xFFAF52DE),
-                                Color(0xFFFF3B30),
-                              ],
-                            ),
-                    ),
+                const SizedBox(width: 5),
+                Text(
+                  isCustomColor ? colorToHex(selectedColor!) : 'Custom…',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight:
+                        isCustomColor ? FontWeight.w600 : FontWeight.w500,
+                    color: isCustomColor ? selectedColor : apple.label,
+                    fontFeatures: isCustomColor
+                        ? const [FontFeature.tabularFigures()]
+                        : null,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    isCustomColor ? colorToHex(selectedColor!) : 'Custom…',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight:
-                          isCustomColor ? FontWeight.w600 : FontWeight.w500,
-                      color: isCustomColor ? selectedColor : apple.label,
-                      fontFeatures: isCustomColor
-                          ? const [FontFeature.tabularFigures()]
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -213,7 +184,67 @@ class AccentColorPickerRow extends StatelessWidget {
   }
 }
 
-class _ColorDot extends StatelessWidget {
+class _HoverPill extends StatefulWidget {
+  const _HoverPill({
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_HoverPill> createState() => _HoverPillState();
+}
+
+class _HoverPillState extends State<_HoverPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final apple = AppleColors.of(context);
+    final baseFill = widget.selected
+        ? widget.activeColor.withValues(alpha: 0.14)
+        : apple.controlFill;
+    final fill = _hovered
+        ? Color.alphaBlend(apple.hoverFill, baseFill)
+        : baseFill;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          height: 26,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: widget.selected
+                  ? widget.activeColor
+                  : _hovered
+                      ? apple.secondaryLabel.withValues(alpha: 0.35)
+                      : apple.controlBorder,
+              width: widget.selected ? 1.5 : 0.8,
+            ),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorDot extends StatefulWidget {
   const _ColorDot({
     required this.color,
     required this.tooltip,
@@ -227,36 +258,63 @@ class _ColorDot extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_ColorDot> createState() => _ColorDotState();
+}
+
+class _ColorDotState extends State<_ColorDot> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final apple = AppleColors.of(context);
     return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          width: 24,
-          height: 24,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? apple.label : Colors.transparent,
-              width: 1.6,
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.black.withValues(alpha: 0.12),
-                width: 0.6,
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _hovered ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              width: 24,
+              height: 24,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: widget.selected
+                      ? apple.label
+                      : _hovered
+                          ? apple.label.withValues(alpha: 0.45)
+                          : Colors.transparent,
+                  width: 1.6,
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    width: 0.6,
+                  ),
+                ),
+                child: widget.selected
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: Colors.white,
+                      )
+                    : null,
               ),
             ),
-            child: selected
-                ? const Icon(Icons.check_rounded, size: 12, color: Colors.white)
-                : null,
           ),
         ),
       ),

@@ -16,6 +16,8 @@ class AppleColors extends ThemeExtension<AppleColors> {
     required this.groupBorder,
     required this.sidebarFallback,
     required this.sidebarSelection,
+    required this.hoverFill,
+    required this.pressedFill,
     required this.separator,
     required this.label,
     required this.secondaryLabel,
@@ -46,6 +48,13 @@ class AppleColors extends ThemeExtension<AppleColors> {
 
   /// Selected sidebar row fill.
   final Color sidebarSelection;
+
+  /// Subtle translucent hover tint for selectable items (preserves text contrast
+  /// in both light and dark mode).
+  final Color hoverFill;
+
+  /// Slightly stronger pressed/active tint for selectable items.
+  final Color pressedFill;
   final Color separator;
   final Color label;
   final Color secondaryLabel;
@@ -84,8 +93,14 @@ class AppleColors extends ThemeExtension<AppleColors> {
             : Colors.black.withValues(alpha: 0.07),
         sidebarFallback: dark ? const Color(0xFF262626) : const Color(0xFFEBEBEB),
         sidebarSelection: dark
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.black.withValues(alpha: 0.08),
+            ? Colors.white.withValues(alpha: 0.14)
+            : Colors.black.withValues(alpha: 0.12),
+        hoverFill: dark
+            ? Colors.white.withValues(alpha: 0.105)
+            : Colors.black.withValues(alpha: 0.095),
+        pressedFill: dark
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.black.withValues(alpha: 0.145),
         separator: dark
             ? Colors.white.withValues(alpha: 0.10)
             : Colors.black.withValues(alpha: 0.09),
@@ -120,8 +135,14 @@ class AppleColors extends ThemeExtension<AppleColors> {
       groupBorder: Colors.transparent,
       sidebarFallback: dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
       sidebarSelection: dark
-          ? Colors.white.withValues(alpha: 0.12)
-          : Colors.black.withValues(alpha: 0.07),
+          ? Colors.white.withValues(alpha: 0.15)
+          : Colors.black.withValues(alpha: 0.12),
+      hoverFill: dark
+          ? Colors.white.withValues(alpha: 0.11)
+          : Colors.black.withValues(alpha: 0.095),
+      pressedFill: dark
+          ? Colors.white.withValues(alpha: 0.16)
+          : Colors.black.withValues(alpha: 0.145),
       separator: dark
           ? const Color(0xFF545458).withValues(alpha: 0.60)
           : const Color(0xFF3C3C43).withValues(alpha: 0.22),
@@ -152,6 +173,8 @@ class AppleColors extends ThemeExtension<AppleColors> {
         groupBorder: groupBorder,
         sidebarFallback: sidebarFallback,
         sidebarSelection: sidebarSelection,
+        hoverFill: hoverFill,
+        pressedFill: pressedFill,
         separator: separator,
         label: label,
         secondaryLabel: secondaryLabel,
@@ -176,6 +199,8 @@ class AppleColors extends ThemeExtension<AppleColors> {
       sidebarFallback: Color.lerp(sidebarFallback, other.sidebarFallback, t)!,
       sidebarSelection:
           Color.lerp(sidebarSelection, other.sidebarSelection, t)!,
+      hoverFill: Color.lerp(hoverFill, other.hoverFill, t)!,
+      pressedFill: Color.lerp(pressedFill, other.pressedFill, t)!,
       separator: Color.lerp(separator, other.separator, t)!,
       label: Color.lerp(label, other.label, t)!,
       secondaryLabel: Color.lerp(secondaryLabel, other.secondaryLabel, t)!,
@@ -343,9 +368,9 @@ class AppTheme {
       materialTapTargetSize:
           mac ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
       splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
-      hoverColor: apple.sidebarSelection.withValues(alpha: 0.5),
-      focusColor: accent.withValues(alpha: 0.25),
+      highlightColor: apple.pressedFill,
+      hoverColor: apple.hoverFill,
+      focusColor: Colors.transparent,
       scaffoldBackgroundColor: apple.contentBackground,
       canvasColor: apple.contentBackground,
       dividerColor: apple.separator,
@@ -390,9 +415,9 @@ class AppTheme {
           iconSize: WidgetStatePropertyAll(mac ? 15 : 18),
           overlayColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.pressed)
-                ? Colors.black.withValues(alpha: 0.12)
+                ? Colors.black.withValues(alpha: 0.18)
                 : s.contains(WidgetState.hovered)
-                    ? Colors.white.withValues(alpha: 0.06)
+                    ? Colors.black.withValues(alpha: 0.10)
                     : null,
           ),
         ),
@@ -421,9 +446,9 @@ class AppTheme {
           ),
           overlayColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.pressed)
-                ? apple.label.withValues(alpha: 0.10)
+                ? apple.pressedFill
                 : s.contains(WidgetState.hovered)
-                    ? apple.label.withValues(alpha: 0.04)
+                    ? apple.hoverFill
                     : null,
           ),
         ),
@@ -448,9 +473,9 @@ class AppTheme {
           ),
           overlayColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.pressed)
-                ? accent.withValues(alpha: 0.12)
+                ? accent.withValues(alpha: dark ? 0.22 : 0.17)
                 : s.contains(WidgetState.hovered)
-                    ? accent.withValues(alpha: 0.06)
+                    ? accent.withValues(alpha: dark ? 0.15 : 0.115)
                     : null,
           ),
         ),
@@ -458,6 +483,7 @@ class AppTheme {
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll(Size.square(mac ? 26 : 40)),
+          padding: WidgetStatePropertyAll(EdgeInsets.all(mac ? 5 : 8)),
           iconSize: WidgetStatePropertyAll(mac ? 16 : 22),
           visualDensity: mac ? VisualDensity.compact : null,
           tapTargetSize: mac ? MaterialTapTargetSize.shrinkWrap : null,
@@ -471,11 +497,23 @@ class AppTheme {
           ),
           overlayColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.pressed)
-                ? apple.label.withValues(alpha: 0.12)
+                ? apple.pressedFill
                 : s.contains(WidgetState.hovered)
-                    ? apple.label.withValues(alpha: 0.06)
+                    ? apple.hoverFill
                     : null,
           ),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        indicatorSize: TabBarIndicatorSize.label,
+        labelPadding: EdgeInsets.symmetric(horizontal: mac ? 12 : 16),
+        splashBorderRadius: BorderRadius.circular(6),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.pressed)
+              ? apple.pressedFill
+              : s.contains(WidgetState.hovered)
+                  ? apple.hoverFill
+                  : Colors.transparent,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -512,12 +550,21 @@ class AppTheme {
                 ? (dark ? Colors.white : accent)
                 : apple.label,
           ),
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          overlayColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected)
+                ? Colors.transparent
+                : s.contains(WidgetState.pressed)
+                    ? apple.pressedFill
+                    : s.contains(WidgetState.hovered)
+                        ? apple.hoverFill
+                        : Colors.transparent,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: apple.fieldFill,
+        hoverColor: apple.hoverFill,
         isDense: mac,
         border: fieldBorder,
         enabledBorder: fieldBorder,

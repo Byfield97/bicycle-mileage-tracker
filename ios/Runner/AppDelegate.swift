@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
@@ -182,6 +183,8 @@ final class IOSICloudSyncBridge {
 /// `com.bicycletracker/notifications` MethodChannel contract.
 final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
   private static var shared: IOSNotificationsBridge?
+  private var bellDataCache: [String: Data] = [:]
+  private var audioPlayer: AVAudioPlayer?
 
   static func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
@@ -196,6 +199,28 @@ final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
+  private func playBell(style: String) {
+    DispatchQueue.main.async {
+      let key = style.isEmpty ? "classic" : style
+      let wav = self.bellDataCache[key] ?? {
+        let data = IOSBikeBarBellSynthesizer.makeBellWAV(styleKey: key)
+        self.bellDataCache[key] = data
+        return data
+      }()
+      do {
+        try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        try AVAudioSession.sharedInstance().setActive(true)
+        self.audioPlayer?.stop()
+        let player = try AVAudioPlayer(data: wav)
+        player.prepareToPlay()
+        player.play()
+        self.audioPlayer = player
+      } catch {
+        // Ignore audio playback errors on muted/unavailable hardware.
+      }
+    }
+  }
+
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
@@ -206,15 +231,30 @@ final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
         DispatchQueue.main.async { result(granted) }
       }
 
+    case "playBellSound":
+      let style = (args["style"] as? String) ?? "classic"
+      if style != "silent" {
+        playBell(style: style)
+      }
+      result(nil)
+
     case "showNotification":
       let id = (args["id"] as? String) ?? UUID().uuidString
+      let bellStyle = args["bellStyle"] as? String
       let content = UNMutableNotificationContent()
       content.title = (args["title"] as? String) ?? "VeloTracker"
       if let subtitle = args["subtitle"] as? String, !subtitle.isEmpty {
         content.subtitle = subtitle
       }
       content.body = (args["body"] as? String) ?? ""
-      content.sound = .default
+      if let style = bellStyle, !style.isEmpty {
+        content.sound = nil
+        if style != "silent" {
+          playBell(style: style)
+        }
+      } else {
+        content.sound = .default
+      }
       let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
       UNUserNotificationCenter.current().add(request) { error in
         DispatchQueue.main.async {
@@ -252,5 +292,194 @@ final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
     } else {
       completionHandler([.alert, .sound])
     }
+  }
+}
+
+private enum IOSBikeBarBellSynthesizer {
+  private struct BellPartial {
+    let freq: Double
+    let level: Double
+    let decay: Double
+  }
+
+  private struct BellStrike {
+    let startTime: Double
+    let gain: Double
+    let attackTime: Double
+    let partials: [BellPartial]
+  }
+
+  private static func bellRecipe(for styleKey: String) -> (duration: Double, strikes: [BellStrike]) {
+    switch styleKey {
+    case "road":
+      let f = 3_150.0
+      let partials = [
+        BellPartial(freq: f * 1.00, level: 1.00, decay: 2.3),
+        BellPartial(freq: f * 2.76, level: 0.38, decay: 4.0),
+        BellPartial(freq: f * 4.55, level: 0.18, decay: 6.5),
+        BellPartial(freq: f * 5.40, level: 0.10, decay: 9.0),
+      ]
+      return (1.6, [
+        BellStrike(startTime: 0.00, gain: 0.72, attackTime: 0.0015, partials: partials),
+        BellStrike(startTime: 0.13, gain: 0.58, attackTime: 0.0015, partials: partials),
+      ])
+    case "mtb":
+      let f = 1_480.0
+      let partials = [
+        BellPartial(freq: f * 1.000, level: 1.00, decay: 4.8),
+        BellPartial(freq: f * 1.013, level: 0.55, decay: 5.2),
+        BellPartial(freq: f * 2.180, level: 0.45, decay: 7.5),
+        BellPartial(freq: f * 3.450, level: 0.28, decay: 11.0),
+        BellPartial(freq: f * 5.100, level: 0.14, decay: 16.0),
+      ]
+      return (1.2, [
+        BellStrike(startTime: 0.00, gain: 0.78, attackTime: 0.0015, partials: partials),
+        BellStrike(startTime: 0.11, gain: 0.68, attackTime: 0.0015, partials: partials),
+      ])
+    case "longTailCargo":
+      func bigDome(_ f: Double) -> [BellPartial] {
+        [
+          BellPartial(freq: f * 1.00, level: 1.00, decay: 2.7),
+          BellPartial(freq: f * 2.76, level: 0.42, decay: 4.8),
+          BellPartial(freq: f * 5.20, level: 0.18, decay: 8.5),
+        ]
+      }
+      return (1.65, [
+        BellStrike(startTime: 0.00, gain: 0.78, attackTime: 0.0025, partials: bigDome(1_046.5)),
+        BellStrike(startTime: 0.23, gain: 0.80, attackTime: 0.0025, partials: bigDome(830.6)),
+      ])
+    case "univegaGranTurismo":
+      let f = 1_880.0
+      let partials = [
+        BellPartial(freq: f * 1.00, level: 1.00, decay: 3.0),
+        BellPartial(freq: f * 2.71, level: 0.46, decay: 4.6),
+        BellPartial(freq: f * 4.90, level: 0.20, decay: 7.2),
+        BellPartial(freq: f * 7.80, level: 0.09, decay: 10.5),
+      ]
+      return (1.5, [
+        BellStrike(startTime: 0.00, gain: 0.76, attackTime: 0.002, partials: partials),
+        BellStrike(startTime: 0.18, gain: 0.66, attackTime: 0.002, partials: partials),
+      ])
+    case "tarranT1Pro":
+      func smartChime(_ f: Double) -> [BellPartial] {
+        [
+          BellPartial(freq: f * 1.00, level: 1.00, decay: 3.2),
+          BellPartial(freq: f * 2.00, level: 0.35, decay: 5.5),
+          BellPartial(freq: f * 3.00, level: 0.14, decay: 8.5),
+          BellPartial(freq: f * 4.02, level: 0.08, decay: 11.0),
+        ]
+      }
+      return (1.35, [
+        BellStrike(startTime: 0.00, gain: 0.72, attackTime: 0.004, partials: smartChime(1_318.5)),
+        BellStrike(startTime: 0.12, gain: 0.78, attackTime: 0.004, partials: smartChime(1_975.5)),
+      ])
+    default:
+      let f = 2_350.0
+      return (1.4, [
+        BellStrike(startTime: 0.0, gain: 0.80, attackTime: 0.002, partials: [
+          BellPartial(freq: f * 1.00, level: 1.00, decay: 3.5),
+          BellPartial(freq: f * 2.76, level: 0.50, decay: 5.0),
+          BellPartial(freq: f * 5.40, level: 0.25, decay: 8.0),
+          BellPartial(freq: f * 8.93, level: 0.12, decay: 12.0),
+        ]),
+      ])
+    }
+  }
+
+  static func makeBellWAV(styleKey: String) -> Data {
+    let sampleRate = 44_100.0
+    let dt = 1.0 / sampleRate
+    let recipe = bellRecipe(for: styleKey)
+    let count = Int(sampleRate * recipe.duration)
+    let pcmBytes = count * 2
+
+    var mix = [Double](repeating: 0.0, count: count)
+
+    for strike in recipe.strikes {
+      let startIdx = Int(strike.startTime * sampleRate)
+      guard startIdx < count else { continue }
+
+      let totalLevel = strike.partials.reduce(0.0) { $0 + $1.level }
+      guard totalLevel > 0 else { continue }
+      let strikeScale = strike.gain / totalLevel
+      let attackSamples = max(1.0, strike.attackTime * sampleRate)
+
+      for partial in strike.partials {
+        let r = exp(-partial.decay * dt)
+        let w = 2.0 * .pi * partial.freq * dt
+        let dr = r * cos(w)
+        let di = r * sin(w)
+
+        var re = partial.level * strikeScale
+        var im = 0.0
+
+        for n in startIdx..<count {
+          let local = n - startIdx
+          let env = local < Int(attackSamples) ? (Double(local) / attackSamples) : 1.0
+          mix[n] += im * env
+
+          let nextRe = re * dr - im * di
+          im = re * di + im * dr
+          re = nextRe
+        }
+      }
+    }
+
+    let releaseSamples = Int(0.05 * sampleRate)
+    let releaseStart = max(0, count - releaseSamples)
+    var peak = 0.0
+    for n in 0..<count {
+      if n >= releaseStart {
+        mix[n] *= Double(count - n) / Double(releaseSamples)
+      }
+      let a = abs(mix[n])
+      if a > peak { peak = a }
+    }
+    let norm = peak > 0.82 ? (0.82 / peak) : 1.0
+
+    var wav = Data(count: 44 + pcmBytes)
+    wav.withUnsafeMutableBytes { raw in
+      guard let base = raw.baseAddress else { return }
+
+      @inline(__always)
+      func writeASCII(_ offset: Int, _ s: StaticString) {
+        s.withUTF8Buffer { buf in
+          base.advanced(by: offset).copyMemory(from: buf.baseAddress!, byteCount: buf.count)
+        }
+      }
+      @inline(__always)
+      func writeU32(_ offset: Int, _ value: UInt32) {
+        var le = value.littleEndian
+        withUnsafeBytes(of: &le) { base.advanced(by: offset).copyMemory(from: $0.baseAddress!, byteCount: 4) }
+      }
+      @inline(__always)
+      func writeU16(_ offset: Int, _ value: UInt16) {
+        var le = value.littleEndian
+        withUnsafeBytes(of: &le) { base.advanced(by: offset).copyMemory(from: $0.baseAddress!, byteCount: 2) }
+      }
+
+      writeASCII(0, "RIFF")
+      writeU32(4, UInt32(36 + pcmBytes))
+      writeASCII(8, "WAVE")
+      writeASCII(12, "fmt ")
+      writeU32(16, 16)
+      writeU16(20, 1)
+      writeU16(22, 1)
+      writeU32(24, UInt32(sampleRate))
+      writeU32(28, UInt32(sampleRate) * 2)
+      writeU16(32, 2)
+      writeU16(34, 16)
+      writeASCII(36, "data")
+      writeU32(40, UInt32(pcmBytes))
+
+      let samples = base.advanced(by: 44).bindMemory(to: Int16.self, capacity: count)
+      let maxInt16 = Double(Int16.max)
+      for n in 0..<count {
+        let v = max(-1.0, min(1.0, mix[n] * norm))
+        samples[n] = Int16(v * maxInt16).littleEndian
+      }
+    }
+
+    return wav
   }
 }
