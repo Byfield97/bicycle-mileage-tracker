@@ -18,23 +18,49 @@
 
 ## Screenshots
 
+*Previews automatically match your GitHub Light or Dark theme.*
+
 ### Garage Overview — Lifetime Odometer & Annual Mileage Chart
-![Garage Overview and Annual Mileage Chart](docs/screenshots/01_dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/01_dashboard.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/01_dashboard_light.png">
+  <img alt="Garage Overview and Annual Mileage Chart" src="docs/screenshots/01_dashboard.png">
+</picture>
 
 ### Workshop Maintenance Queue & BikeBar Vector Quiver Cards
-![Workshop Maintenance Queue and BikeBar Quiver Cards](docs/screenshots/02_quiver_and_alerts.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/02_quiver_and_alerts.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/02_quiver_and_alerts_light.png">
+  <img alt="Workshop Maintenance Queue and BikeBar Quiver Cards" src="docs/screenshots/02_quiver_and_alerts.png">
+</picture>
 
 ### Bicycles, Interactive Workshop Diagram & Component Wear Tracking
-![Bicycles, Interactive BikeBar Workshop Diagram, and Components](docs/screenshots/03_bicycles_components.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/03_bicycles_components.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/03_bicycles_components_light.png">
+  <img alt="Bicycles, Interactive BikeBar Workshop Diagram, and Components" src="docs/screenshots/03_bicycles_components.png">
+</picture>
 
 ### Rides Log, Filtering, Sorting & Telemetry
-![Rides Log and Telemetry Strip](docs/screenshots/04_rides_log.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/04_rides_log.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/04_rides_log_light.png">
+  <img alt="Rides Log and Telemetry Strip" src="docs/screenshots/04_rides_log.png">
+</picture>
 
 ### Strava CSV Import Wizard
-![Strava CSV Import Wizard](docs/screenshots/05_strava_import.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/05_strava_import.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/05_strava_import_light.png">
+  <img alt="Strava CSV Import Wizard" src="docs/screenshots/05_strava_import.png">
+</picture>
 
 ### Settings — Custom Accent, Dynamic Bicycle App Icon & Ride Auto-Import
-![Settings — Custom Accent, Dynamic Bicycle App Icon, and Ride Auto-Import](docs/screenshots/06_settings_appearance.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/06_settings_appearance.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/06_settings_appearance_light.png">
+  <img alt="Settings — Custom Accent, Dynamic Bicycle App Icon, and Ride Auto-Import" src="docs/screenshots/06_settings_appearance.png">
+</picture>
 
 ---
 
