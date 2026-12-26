@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest">
-    <strong>⬇ Download Latest macOS Release (v1.2.0)</strong>
+    <strong>⬇ Download Latest macOS Release (v1.2.1)</strong>
   </a>
 </p>
 
@@ -37,7 +37,7 @@
 
 ## Features
 
-- **Native macOS Look & Feel + Adaptive iOS Layout:** Real macOS sidebar vibrancy (`NSVisualEffectView`), unified transparent title bar & toolbar, keyboard shortcuts (`⌘1`–`⌘4`, `⌘,`, `⌘N`, `⌘I`), System Settings-style grouped lists, automatic **Light & Dark Mode**, and an adaptive iOS frosted-glass layout for compact screens.
+- **Native macOS Look & Feel + Adaptive iOS Layout:** Real macOS sidebar vibrancy (`NSVisualEffectView`), unified transparent title bar & toolbar, native macOS menu bar (**Settings… `⌘,`**, **File**, **View**, **Window** with `⌘1`–`⌘5`, `⌘N`, `⌘L`, `⇧⌘S`, `⌘I`, `⌘R`), System Settings-style grouped lists, automatic **Light & Dark Mode**, and an adaptive iOS frosted-glass layout for compact screens.
 - **Custom App & Per-Bike Accent Colors:** Follow your macOS System Settings accent color or pick a custom app accent in **Settings → Appearance**. Assign each bicycle its own custom paint/accent color (12 presets or full HSL + `#RRGGBB` hex picker) to personalize its BikeBar diagram, Quiver card, badges, and per-bike mileage chart—synced automatically across devices.
 - **Automated Strava & Ride with GPS (RWGPS) Import:** Pull new cycling activities directly from the **Strava API v3** (local `localhost` OAuth loopback + automatic token refresh) or **Ride with GPS API v1** (API Key + Auth Token or one-time credential exchange—password never stored) with zero intermediary servers. Supports scheduled background polling, optional default bike routing, and seamless deduplication against existing CSV imports.
 - **Native Maintenance Alerts & App Icon Badge:** Built-in Apple `UNUserNotificationCenter` notifications fire once per service cycle whenever a ride pushes a component past its configurable **Due Soon** threshold (`75%`, `80%`, `85%`, or `90%`) or **Overdue** (`100%+`), paired with a live macOS Dock / iOS app icon alert badge.
@@ -45,16 +45,17 @@
 - **Strava `.csv` Import Wizard:** Drag-and-drop or browse for Strava's `activities.csv` bulk export. Automatically filters cycling activities, resolves Strava's duplicate `Distance` columns (km vs meters), maps `Activity Gear` to existing or newly created bicycles, and deduplicates re-imports by `Activity ID`.
 - **Annual & Overall Lifetime Mileage:** Interactive fleet-wide and per-bicycle year-by-year bar charts highlighting your peak season, climbing elevation (`↑`), average ride distance, and pre-logged baseline mileage.
 - **Bicycles, Photos & Detailed Specs:** Separate **Year** (`1950–present`), **Brand**, **Model**, **Serial Number (S/N)**, and **Type** (including **Road**, **Gravel**, **Mountain**, **Cargo Bike**, **E-Cargo Bike**, **E-Bike**, **Touring**, **Commuter**, and more), sorted automatically by mileage ridden.
-- **Component Wear & Workshop Maintenance:** Track total lifetime mileage and miles since last service per component with machined **Chainring Wear Gauges**, service histories, customizable wear thresholds, and atomic **Retire & Swap** replacement workflows.
+- **Component Wear, Starter Kits & Workshop Maintenance:** Populate a new bike in seconds with a bike-type-tailored **Starter Component Kit** (installing on Today or the bike's first ride date). Track total lifetime mileage and miles since last service per component with machined **Chainring Wear Gauges**, editable service histories with category quick-fill presets, customizable wear thresholds, mileage-preserving **Move Bike** component transfers, and atomic **Retire & Swap** replacement workflows.
+- **Rides Log, Sorting & CSV Export:** Log manual rides with distance, elevation gain, and duration; sort rides by newest, longest, or most climbing; jump directly from any year in the Dashboard chart to that year's rides; and export filtered ride logs to `.csv`.
 - **iCloud Sync (macOS & iOS):** Deterministic bidirectional merge sync (`syncId` + `updatedAt` + deletion tombstones + bike photos + custom bike accents). Works immediately on macOS via a persisted iCloud Drive folder bookmark in **Settings → Cloud Sync & Backups**, and upgrades automatically to Apple's native iCloud Ubiquity Container (`FileManager` + `NSFileCoordinator`) when signed with an Apple Developer Team.
 - **Google Drive Sync & Cloud Backups:** Cross-platform bidirectional sync and timestamped cloud snapshots stored in Google Drive's private `appDataFolder` via OAuth 2.0.
 - **Units, Local Backups & Reset:** Defaults to **Miles (`mi` / `ft`)** with instant switching to **Kilometers (`km` / `m`)**, local JSON export/restore, and a confirmation-gated **Delete All User Data** option in Settings.
 
 ---
 
-## Installing the macOS App (v1.2.0)
+## Installing the macOS App (v1.2.1)
 
-1. Download **`Bicycle-Mileage-Tracker-v1.2.0-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
+1. Download **`Bicycle-Mileage-Tracker-v1.2.1-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
 2. Unzip and drag **`Bicycle Mileage Tracker.app`** into your `/Applications` folder.
 3. Since this build is not notarized with a paid Apple Developer certificate, on first launch right-click **`Bicycle Mileage Tracker.app` → Open** (or allow it in **System Settings → Privacy & Security**).
 

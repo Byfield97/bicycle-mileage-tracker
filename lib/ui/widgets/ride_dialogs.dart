@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ const List<String> kRideActivityTypes = [
   'Mountain Bike Ride',
   'Virtual Ride',
   'E-Bike Ride',
+  'E-Mountain Bike Ride',
   'Commute',
 ];
 
@@ -51,7 +53,10 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _distanceController;
+  late final TextEditingController _elevationController;
+  late final TextEditingController _durationMinutesController;
   late final TextEditingController _notesController;
+  late final List<String> _activityTypeOptions;
   int? _selectedBikeId;
   late String _activityType;
   late DateTime _rideDate;
@@ -69,10 +74,27 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
           ? ''
           : unit.fromMeters(ride.distanceMeters).toStringAsFixed(2),
     );
+    _elevationController = TextEditingController(
+      text: ride?.elevationGainMeters == null
+          ? ''
+          : unit.elevationFromMeters(ride!.elevationGainMeters!).round().toString(),
+    );
+    _durationMinutesController = TextEditingController(
+      text: ride?.movingTimeSeconds == null
+          ? ''
+          : (ride!.movingTimeSeconds! / 60).round().toString(),
+    );
     _notesController = TextEditingController(text: ride?.notes ?? '');
-    _activityType = ride != null && kRideActivityTypes.contains(ride.activityType)
-        ? ride.activityType
-        : kRideActivityTypes.first;
+    _activityTypeOptions = List<String>.from(kRideActivityTypes);
+    if (ride != null &&
+        ride.activityType.trim().isNotEmpty &&
+        !_activityTypeOptions.contains(ride.activityType)) {
+      _activityTypeOptions.add(ride.activityType);
+    }
+    _activityType =
+        (ride != null && ride.activityType.trim().isNotEmpty)
+            ? ride.activityType
+            : kRideActivityTypes.first;
     _rideDate = ride?.rideDate ?? DateTime.now();
   }
 
@@ -80,6 +102,8 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
   void dispose() {
     _nameController.dispose();
     _distanceController.dispose();
+    _elevationController.dispose();
+    _durationMinutesController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -114,6 +138,15 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
       final distVal = double.parse(_distanceController.text.trim());
       final distMeters = unit.toMeters(distVal);
 
+      final elevStr = _elevationController.text.trim();
+      final elevVal = elevStr.isEmpty ? null : double.tryParse(elevStr);
+      final elevMeters =
+          elevVal == null ? null : unit.elevationToMeters(elevVal);
+
+      final durStr = _durationMinutesController.text.trim();
+      final durMin = durStr.isEmpty ? null : double.tryParse(durStr);
+      final movingSeconds = durMin == null ? null : (durMin * 60).round();
+
       AppHaptics.medium();
       final existing = widget.existingRide;
       if (existing == null) {
@@ -123,6 +156,8 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
           rideDate: _rideDate,
           distanceMeters: distMeters,
           activityType: _activityType,
+          movingTimeSeconds: movingSeconds,
+          elevationGainMeters: elevMeters,
           notes: _notesController.text,
         );
         if (mounted) Navigator.of(context).pop(id);
@@ -136,6 +171,8 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
             rideDate: _rideDate,
             distanceMeters: distMeters,
             activityType: _activityType,
+            movingTimeSeconds: Value(movingSeconds),
+            elevationGainMeters: Value(elevMeters),
             notes: _notesController.text.trim(),
           ),
         );
@@ -238,12 +275,55 @@ class _RideEditorDialogState extends ConsumerState<_RideEditorDialog> {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _elevationController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText:
+                                'Elevation (${unit.elevationShortLabel})',
+                            hintText: 'Optional',
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) return null;
+                            final n = double.tryParse(v.trim());
+                            if (n == null || n < 0) return 'Enter ≥ 0';
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _durationMinutesController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Duration (min)',
+                            hintText: 'Optional',
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) return null;
+                            final n = double.tryParse(v.trim());
+                            if (n == null || n <= 0) return 'Enter > 0';
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     initialValue: _activityType,
                     isExpanded: true,
                     decoration:
                         const InputDecoration(labelText: 'Activity Type'),
-                    items: kRideActivityTypes
+                    items: _activityTypeOptions
                         .map(
                           (t) => DropdownMenuItem(
                             value: t,

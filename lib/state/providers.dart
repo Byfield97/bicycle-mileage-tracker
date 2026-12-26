@@ -338,6 +338,20 @@ final selectedBikeIdProvider = NotifierProvider<SelectedBikeIdNotifier, int?>(
   SelectedBikeIdNotifier.new,
 );
 
+/// Shared year filter for [RidesScreen] so clicking a year from the Dashboard
+/// Annual Breakdown card jumps directly into that year's rides.
+class RidesFilterYearNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void setYear(int? year) => state = year;
+}
+
+final ridesFilterYearProvider =
+    NotifierProvider<RidesFilterYearNotifier, int?>(
+  RidesFilterYearNotifier.new,
+);
+
 // --- Reactive Database Streams ---
 
 final bikesStreamProvider = StreamProvider<List<Bike>>((ref) {

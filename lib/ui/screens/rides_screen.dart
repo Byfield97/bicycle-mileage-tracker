@@ -1,8 +1,14 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../data/database/app_database.dart';
+import '../../domain/models/distance_unit.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../platform/window_chrome.dart';
@@ -21,13 +27,94 @@ class RidesScreen extends ConsumerStatefulWidget {
 
 class _RidesScreenState extends ConsumerState<RidesScreen> {
   int? _filterBikeId;
-  int? _filterYear;
-  String _sourceFilter = 'all'; // all, strava, manual
+  String _sourceFilter = 'all'; // all, strava, rwgps, manual
+  String _sortMode = 'date'; // date, distance, elevation
   String _searchQuery = '';
+
+  static String _csvCell(String raw) {
+    if (raw.contains(',') || raw.contains('"') || raw.contains('\n')) {
+      return '"${raw.replaceAll('"', '""')}"';
+    }
+    return raw;
+  }
+
+  Future<void> _exportFilteredCsv(
+    List<Ride> rides,
+    Map<int, Bike> bikeById,
+    DistanceUnit unit,
+  ) async {
+    if (rides.isEmpty) return;
+    final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
+    final lines = <String>[
+      'Date,Ride Name,Bicycle,Activity Type,Distance (${unit.shortLabel}),Elevation (${unit.elevationShortLabel}),Duration (min),Source,Notes',
+      ...rides.map((r) {
+        final bikeName = bikeById[r.bikeId]?.name ?? 'Unknown';
+        final dist = unit.fromMeters(r.distanceMeters).toStringAsFixed(2);
+        final elev = r.elevationGainMeters == null
+            ? ''
+            : unit.elevationFromMeters(r.elevationGainMeters!).round().toString();
+        final dur = r.movingTimeSeconds == null
+            ? ''
+            : (r.movingTimeSeconds! / 60).round().toString();
+        return [
+          dateFmt.format(r.rideDate),
+          r.name,
+          bikeName,
+          r.activityType,
+          dist,
+          elev,
+          dur,
+          r.source,
+          r.notes,
+        ].map(_csvCell).join(',');
+      }),
+    ];
+    final csvText = '${lines.join('\n')}\n';
+    final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final fileName = 'bicycle_rides_$stamp.csv';
+
+    try {
+      if (Platform.isIOS || Platform.isAndroid) {
+        final docs = await getApplicationDocumentsDirectory();
+        final file = File(p.join(docs.path, fileName));
+        await file.writeAsString(csvText);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Exported ${rides.length} rides to $fileName.')),
+        );
+        return;
+      }
+
+      final location = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'CSV File',
+            extensions: ['csv'],
+            uniformTypeIdentifiers: ['public.comma-separated-values-text'],
+          ),
+        ],
+      );
+      if (location == null) return;
+      await File(location.path).writeAsString(csvText);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Exported ${rides.length} rides to ${location.path}'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CSV export failed: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(distanceUnitProvider);
+    final filterYear = ref.watch(ridesFilterYearProvider);
     final ridesAsync = ref.watch(ridesStreamProvider);
     final allRidesList = ridesAsync.value ?? const <Ride>[];
     final availableYears =
@@ -38,6 +125,17 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
     final dateFmt = DateFormat.yMMMd();
     final scheme = Theme.of(context).colorScheme;
     final isCompact = AdaptiveLayout.isCompact(context);
+
+    final filteredForActions = allRidesList.where((ride) {
+      if (_filterBikeId != null && ride.bikeId != _filterBikeId) return false;
+      if (filterYear != null && ride.rideDate.year != filterYear) return false;
+      if (_sourceFilter != 'all' && ride.source != _sourceFilter) return false;
+      if (_searchQuery.isNotEmpty &&
+          !ride.name.toLowerCase().contains(_searchQuery)) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     final searchField = TextField(
       decoration: const InputDecoration(
@@ -80,7 +178,7 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
 
     final yearDropdown = DropdownButtonFormField<int?>(
       initialValue:
-          availableYears.contains(_filterYear) ? _filterYear : null,
+          availableYears.contains(filterYear) ? filterYear : null,
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Year',
@@ -104,7 +202,34 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
           ),
         ),
       ],
-      onChanged: (v) => setState(() => _filterYear = v),
+      onChanged: (v) =>
+          ref.read(ridesFilterYearProvider.notifier).setYear(v),
+    );
+
+    final sortDropdown = DropdownButtonFormField<String>(
+      initialValue: _sortMode,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Sort',
+        isDense: true,
+      ),
+      items: const [
+        DropdownMenuItem(
+          value: 'date',
+          child: Text('Newest', overflow: TextOverflow.ellipsis),
+        ),
+        DropdownMenuItem(
+          value: 'distance',
+          child: Text('Longest', overflow: TextOverflow.ellipsis),
+        ),
+        DropdownMenuItem(
+          value: 'elevation',
+          child: Text('Most Climbing', overflow: TextOverflow.ellipsis),
+        ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => _sortMode = v);
+      },
     );
 
     final Widget sourceSegment = isCompact
@@ -137,6 +262,14 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
           'All imported Strava, Ride with GPS, and manually logged sessions',
       grouped: true,
       actions: [
+        ToolbarButton(
+          icon: Icons.download_outlined,
+          label: 'Export CSV',
+          tooltip: 'Export filtered rides to CSV',
+          onPressed: filteredForActions.isEmpty
+              ? null
+              : () => _exportFilteredCsv(filteredForActions, bikeById, unit),
+        ),
         ToolbarButton(
           icon: Icons.file_upload_outlined,
           label: 'Import Strava CSV',
@@ -213,16 +346,23 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  sourceSegment,
+                  Row(
+                    children: [
+                      Expanded(flex: 3, child: sourceSegment),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 2, child: sortDropdown),
+                    ],
+                  ),
                 ] else
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      SizedBox(width: 240, child: searchField),
-                      SizedBox(width: 220, child: bikeDropdown),
-                      SizedBox(width: 130, child: yearDropdown),
+                      SizedBox(width: 220, child: searchField),
+                      SizedBox(width: 200, child: bikeDropdown),
+                      SizedBox(width: 120, child: yearDropdown),
+                      SizedBox(width: 145, child: sortDropdown),
                       sourceSegment,
                     ],
                   ),
@@ -238,8 +378,8 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
                           ride.bikeId != _filterBikeId) {
                         return false;
                       }
-                      if (_filterYear != null &&
-                          ride.rideDate.year != _filterYear) {
+                      if (filterYear != null &&
+                          ride.rideDate.year != filterYear) {
                         return false;
                       }
                       if (_sourceFilter != 'all' &&
@@ -252,6 +392,23 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
                       }
                       return true;
                     }).toList();
+
+                    switch (_sortMode) {
+                      case 'distance':
+                        filtered.sort(
+                          (a, b) =>
+                              b.distanceMeters.compareTo(a.distanceMeters),
+                        );
+                      case 'elevation':
+                        filtered.sort(
+                          (a, b) => (b.elevationGainMeters ?? 0.0)
+                              .compareTo(a.elevationGainMeters ?? 0.0),
+                        );
+                      default:
+                        filtered.sort(
+                          (a, b) => b.rideDate.compareTo(a.rideDate),
+                        );
+                    }
 
                     if (filtered.isEmpty) {
                       return EmptyStateCard(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
+import '../adaptive/pull_to_refresh_sync.dart';
 import '../platform/window_chrome.dart';
 import '../screens/bicycles_screen.dart';
 import '../screens/dashboard_screen.dart';
@@ -14,6 +15,8 @@ import '../screens/settings_screen.dart';
 import '../screens/strava_import_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bike_dialogs.dart';
+import '../widgets/component_dialogs.dart';
+import '../widgets/ride_dialogs.dart';
 import 'ios_bottom_bar.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -183,18 +186,277 @@ class _AppShellState extends ConsumerState<AppShell> {
     final fleet = ref.watch(fleetOverviewProvider).value;
     final unit = ref.watch(distanceUnitProvider);
     final alertCount = fleet?.totalAlertsCount ?? 0;
+    final hasBikes = (fleet?.activeBikeCount ?? 0) > 0;
+    final hasActiveComponents = (fleet?.activeComponentCount ?? 0) > 0;
 
     void goTo(int i) => ref.read(navIndexProvider.notifier).setIndex(i);
 
+    Future<void> newBikeAction() async {
+      final id = await showBikeEditorDialog(context, ref);
+      if (id != null) {
+        ref.read(selectedBikeIdProvider.notifier).select(id);
+        goTo(1);
+      }
+    }
+
+    Future<void> logRideAction() async {
+      if (!hasBikes) return;
+      await showRideEditorDialog(context, ref);
+    }
+
+    Future<void> logServiceAction() async {
+      if (!hasActiveComponents) return;
+      await showQuickLogServicePickerSheet(context, ref);
+    }
+
+    Future<void> syncAllNowAction() async {
+      await triggerCloudPullToRefresh(context, ref);
+    }
+
+    final shellBody = Focus(
+      autofocus: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 840;
+          final apple = AppleColors.of(context);
+
+          if (isWide) {
+            return Scaffold(
+              // Transparent on macOS so the native sidebar vibrancy shows
+              // through behind the sidebar column.
+              backgroundColor: AppTheme.hasNativeVibrancy
+                  ? Colors.transparent
+                  : apple.sidebarFallback,
+              body: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SourceListSidebar(
+                    selectedIndex: navIndex,
+                    alertCount: alertCount,
+                    overdueCount: fleet?.overdueCount ?? 0,
+                    lifetimeDistanceLabel: fleet == null
+                        ? '—'
+                        : unit.format(fleet.totalDistanceMeters),
+                    activeBikeCount: fleet?.activeBikeCount ?? 0,
+                    onSelect: goTo,
+                  ),
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: apple.contentBackground,
+                        border: Border(
+                          left: BorderSide(
+                            color: apple.separator,
+                            width: 0.6,
+                          ),
+                        ),
+                      ),
+                      child: IndexedStack(
+                        index: navIndex,
+                        children: _screens,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          // Compact / iPhone layout (Liquid Glass floating tab bar + `+` orb)
+          return Scaffold(
+            extendBody: true,
+            backgroundColor: apple.groupedBackground,
+            body: SafeArea(
+              bottom: false,
+              child: IndexedStack(
+                index: navIndex,
+                children: _screens,
+              ),
+            ),
+            bottomNavigationBar: IOSWorkshopBottomBar(
+              selectedNavIndex: navIndex,
+              alertCount: alertCount,
+              overdueCount: fleet?.overdueCount ?? 0,
+              onSelectNavIndex: goTo,
+            ),
+          );
+        },
+      ),
+    );
+
+    if (AppTheme.hasNativeVibrancy) {
+      return PlatformMenuBar(
+        menus: [
+          PlatformMenu(
+            label: 'Bicycle Mileage Tracker',
+            menus: [
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.about,
+              ),
+              PlatformMenuItemGroup(
+                members: [
+                  PlatformMenuItem(
+                    label: 'Settings…',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.comma,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(4),
+                  ),
+                ],
+              ),
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.servicesSubmenu,
+              ),
+              const PlatformMenuItemGroup(
+                members: [
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.hide,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.hideOtherApplications,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.showAllApplications,
+                  ),
+                ],
+              ),
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.quit,
+              ),
+            ],
+          ),
+          PlatformMenu(
+            label: 'File',
+            menus: [
+              PlatformMenuItemGroup(
+                members: [
+                  PlatformMenuItem(
+                    label: 'New Bicycle…',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.keyN,
+                      meta: true,
+                    ),
+                    onSelected: newBikeAction,
+                  ),
+                  PlatformMenuItem(
+                    label: 'Log Manual Ride…',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.keyL,
+                      meta: true,
+                    ),
+                    onSelected: hasBikes ? logRideAction : null,
+                  ),
+                  PlatformMenuItem(
+                    label: 'Log Service…',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.keyS,
+                      meta: true,
+                      shift: true,
+                    ),
+                    onSelected: hasActiveComponents ? logServiceAction : null,
+                  ),
+                ],
+              ),
+              PlatformMenuItemGroup(
+                members: [
+                  PlatformMenuItem(
+                    label: 'Import Strava CSV…',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.keyI,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(3),
+                  ),
+                  PlatformMenuItem(
+                    label: 'Sync Rides & Cloud Now',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.keyR,
+                      meta: true,
+                    ),
+                    onSelected: syncAllNowAction,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          PlatformMenu(
+            label: 'View',
+            menus: [
+              PlatformMenuItemGroup(
+                members: [
+                  PlatformMenuItem(
+                    label: 'Dashboard',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.digit1,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(0),
+                  ),
+                  PlatformMenuItem(
+                    label: 'Bicycles',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.digit2,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(1),
+                  ),
+                  PlatformMenuItem(
+                    label: 'Rides',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.digit3,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(2),
+                  ),
+                  PlatformMenuItem(
+                    label: 'Import CSV',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.digit4,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(3),
+                  ),
+                  PlatformMenuItem(
+                    label: 'Settings',
+                    shortcut: const SingleActivator(
+                      LogicalKeyboardKey.digit5,
+                      meta: true,
+                    ),
+                    onSelected: () => goTo(4),
+                  ),
+                ],
+              ),
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.toggleFullScreen,
+              ),
+            ],
+          ),
+          const PlatformMenu(
+            label: 'Window',
+            menus: [
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.minimizeWindow,
+              ),
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.zoomWindow,
+              ),
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.arrangeWindowsInFront,
+              ),
+            ],
+          ),
+        ],
+        child: shellBody,
+      );
+    }
+
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () async {
-          final id = await showBikeEditorDialog(context, ref);
-          if (id != null) {
-            ref.read(selectedBikeIdProvider.notifier).select(id);
-            goTo(1);
-          }
-        },
+        const SingleActivator(LogicalKeyboardKey.keyN, meta: true):
+            newBikeAction,
+        const SingleActivator(LogicalKeyboardKey.keyL, meta: true):
+            logRideAction,
         const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
             goTo(3),
         const SingleActivator(LogicalKeyboardKey.comma, meta: true): () =>
@@ -207,77 +469,10 @@ class _AppShellState extends ConsumerState<AppShell> {
             goTo(2),
         const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
             goTo(3),
+        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
+            goTo(4),
       },
-      child: Focus(
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 840;
-            final apple = AppleColors.of(context);
-
-            if (isWide) {
-              return Scaffold(
-                // Transparent on macOS so the native sidebar vibrancy shows
-                // through behind the sidebar column.
-                backgroundColor: AppTheme.hasNativeVibrancy
-                    ? Colors.transparent
-                    : apple.sidebarFallback,
-                body: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _SourceListSidebar(
-                      selectedIndex: navIndex,
-                      alertCount: alertCount,
-                      overdueCount: fleet?.overdueCount ?? 0,
-                      lifetimeDistanceLabel: fleet == null
-                          ? '—'
-                          : unit.format(fleet.totalDistanceMeters),
-                      activeBikeCount: fleet?.activeBikeCount ?? 0,
-                      onSelect: goTo,
-                    ),
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: apple.contentBackground,
-                          border: Border(
-                            left: BorderSide(
-                              color: apple.separator,
-                              width: 0.6,
-                            ),
-                          ),
-                        ),
-                        child: IndexedStack(
-                          index: navIndex,
-                          children: _screens,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            // Compact / iPhone layout (Liquid Glass floating tab bar + `+` orb)
-            return Scaffold(
-              extendBody: true,
-              backgroundColor: apple.groupedBackground,
-              body: SafeArea(
-                bottom: false,
-                child: IndexedStack(
-                  index: navIndex,
-                  children: _screens,
-                ),
-              ),
-              bottomNavigationBar: IOSWorkshopBottomBar(
-                selectedNavIndex: navIndex,
-                alertCount: alertCount,
-                overdueCount: fleet?.overdueCount ?? 0,
-                onSelectNavIndex: goTo,
-              ),
-            );
-          },
-        ),
-      ),
+      child: shellBody,
     );
   }
 }

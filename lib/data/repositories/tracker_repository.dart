@@ -386,6 +386,92 @@ class TrackerRepository {
     );
   }
 
+  /// Inserts multiple components for a single bicycle in one atomic
+  /// transaction (used by the Starter Component Kit flow).
+  Future<List<int>> addComponentsBatch({
+    required int bikeId,
+    required DateTime installedAt,
+    required List<NewReplacementComponent> items,
+  }) {
+    return _db.transaction(() async {
+      final ids = <int>[];
+      final now = _nowUtc();
+      for (final item in items) {
+        final id = await _db.into(_db.components).insert(
+              ComponentsCompanion.insert(
+                syncId: Value(_uuid.v4()),
+                bikeId: bikeId,
+                name: item.name.trim(),
+                category: Value(
+                  item.category.trim().isEmpty ? 'Other' : item.category.trim(),
+                ),
+                description: Value(item.description.trim()),
+                installedAt: installedAt,
+                initialDistanceMeters: Value(item.initialDistanceMeters),
+                serviceIntervalMeters: Value(item.serviceIntervalMeters),
+                notes: Value(item.notes.trim()),
+                updatedAt: Value(now),
+              ),
+            );
+        ids.add(id);
+      }
+      return ids;
+    });
+  }
+
+  /// Mileage-preserving component transfer between bicycles: retires the part
+  /// on its current bike at [transferDate] (locking its historical mileage
+  /// [carriedMileageMeters] on the source bike) and installs the active part
+  /// on [targetBikeId] at the same timestamp with [carriedMileageMeters] as
+  /// its starting mileage so rides are never double-counted or lost.
+  Future<int> transferComponentToBike({
+    required int componentId,
+    required int targetBikeId,
+    required String sourceBikeName,
+    required String targetBikeName,
+    required DateTime transferDate,
+    required double carriedMileageMeters,
+  }) {
+    return _db.transaction(() async {
+      final existing = await (_db.select(_db.components)
+            ..where((t) => t.id.equals(componentId)))
+          .getSingle();
+
+      final now = _nowUtc();
+      final sourceNote = existing.notes.trim().isEmpty
+          ? 'Transferred to $targetBikeName'
+          : '${existing.notes.trim()}\nTransferred to $targetBikeName';
+
+      await (_db.update(_db.components)..where((t) => t.id.equals(componentId)))
+          .write(
+        ComponentsCompanion(
+          retiredAt: Value(transferDate),
+          notes: Value(sourceNote),
+          updatedAt: Value(now),
+        ),
+      );
+
+      final targetNote = existing.notes.trim().isEmpty
+          ? 'Transferred from $sourceBikeName'
+          : '${existing.notes.trim()}\nTransferred from $sourceBikeName';
+
+      return _db.into(_db.components).insert(
+            ComponentsCompanion.insert(
+              syncId: Value(_uuid.v4()),
+              bikeId: targetBikeId,
+              name: existing.name,
+              category: Value(existing.category),
+              description: Value(existing.description),
+              installedAt: transferDate,
+              initialDistanceMeters: Value(carriedMileageMeters),
+              serviceIntervalMeters: Value(existing.serviceIntervalMeters),
+              notes: Value(targetNote),
+              updatedAt: Value(now),
+            ),
+          );
+    });
+  }
+
   // --- Service Events CRUD ---
 
   Future<int> addServiceEvent({

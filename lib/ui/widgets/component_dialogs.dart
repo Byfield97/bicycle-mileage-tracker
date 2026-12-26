@@ -34,12 +34,51 @@ Future<bool?> showLogServiceDialog(
   BuildContext context,
   WidgetRef ref, {
   required BikeComponent component,
+  ServiceEvent? existingEvent,
 }) {
   return AdaptiveLayout.showModal<bool>(
     context: context,
     desktopMaxWidth: 460,
     builder: (ctx, isCompact) => _LogServiceDialog(
       component: component,
+      existingEvent: existingEvent,
+      isCompact: isCompact,
+    ),
+  );
+}
+
+Future<int?> showTransferComponentDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required BikeComponent component,
+  required String sourceBikeName,
+  required double carriedMileageMeters,
+}) {
+  return AdaptiveLayout.showModal<int>(
+    context: context,
+    desktopMaxWidth: 480,
+    builder: (ctx, isCompact) => _TransferComponentDialog(
+      component: component,
+      sourceBikeName: sourceBikeName,
+      carriedMileageMeters: carriedMileageMeters,
+      isCompact: isCompact,
+    ),
+  );
+}
+
+Future<int?> showStarterComponentKitDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required Bike bike,
+  DateTime? firstRideDate,
+}) {
+  return AdaptiveLayout.showModal<int>(
+    context: context,
+    desktopMaxWidth: 560,
+    desktopMaxHeight: 740,
+    builder: (ctx, isCompact) => _StarterComponentKitDialog(
+      bike: bike,
+      firstRideDate: firstRideDate,
       isCompact: isCompact,
     ),
   );
@@ -87,6 +126,7 @@ Future<void> showQuickLogServicePickerSheet(
   final bikes = ref.read(bikesStreamProvider).value ?? const [];
   final bikeById = {for (final b in bikes) b.id: b};
   final allBikeStats = ref.read(allBikeStatsProvider).value ?? const [];
+  final dueSoonThreshold = ref.read(dueSoonThresholdPctProvider) / 100.0;
 
   final activeItems = <(Bike, BikeComponent, double?)>[];
   for (final bs in allBikeStats) {
@@ -163,7 +203,7 @@ Future<void> showQuickLogServicePickerSheet(
                             fontWeight: FontWeight.w800,
                             color: wear! >= 1.0
                                 ? AppTheme.overdueColor
-                                : wear >= 0.8
+                                : wear >= dueSoonThreshold
                                     ? AppTheme.dueSoonColor
                                     : AppTheme.healthyColor,
                           ),
@@ -471,13 +511,69 @@ class _ComponentEditorDialogState
   }
 }
 
+List<String> _servicePresetsForCategory(String category) {
+  final lower = category.toLowerCase();
+  if (lower.contains('chain')) {
+    return const [
+      'Hot-waxed chain',
+      'Cleaned & lubed chain',
+      'Checked chain wear (<0.5%)',
+      'Replaced quick-link',
+    ];
+  }
+  if (lower.contains('sealant')) {
+    return const [
+      'Topped up tubeless sealant',
+      'Full sealant refresh & rim tape check',
+      'Cleaned valve cores',
+    ];
+  }
+  if (lower.contains('tire')) {
+    return const [
+      'Inspected tread & sidewalls',
+      'Plugged puncture',
+      'Rotated tires',
+      'Replaced inner tube',
+    ];
+  }
+  if (lower.contains('brake') || lower.contains('rotor')) {
+    return const [
+      'Bled hydraulic brakes',
+      'Cleaned rotors & pads',
+      'Aligned brake caliper',
+      'Bedded in new pads',
+    ];
+  }
+  if (lower.contains('fork') || lower.contains('shock')) {
+    return const [
+      '50-hour lower leg / air can service',
+      '200-hour full damper rebuild',
+      'Cleaned seals & checked sag',
+    ];
+  }
+  if (lower.contains('cassette') || lower.contains('derailleur')) {
+    return const [
+      'Degreased drivetrain',
+      'Indexed shifting & checked hanger',
+      'Cleaned jockey wheels',
+    ];
+  }
+  return const [
+    'Cleaned & inspected',
+    'Greased & torqued to spec',
+    'Adjusted & tuned',
+  ];
+}
+
 class _LogServiceDialog extends ConsumerStatefulWidget {
   const _LogServiceDialog({
     required this.component,
+    this.existingEvent,
     required this.isCompact,
   });
 
   final BikeComponent component;
+  final ServiceEvent? existingEvent;
   final bool isCompact;
 
   @override
@@ -486,10 +582,21 @@ class _LogServiceDialog extends ConsumerStatefulWidget {
 
 class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _descriptionController = TextEditingController();
-  DateTime _servicedDate = MileageCalculator.endOfDay(DateTime.now());
-  bool _resetsCounter = true;
+  late final TextEditingController _descriptionController;
+  late DateTime _servicedDate;
+  late bool _resetsCounter;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingEvent;
+    _descriptionController =
+        TextEditingController(text: existing?.description ?? '');
+    _servicedDate =
+        existing?.servicedAt ?? MileageCalculator.endOfDay(DateTime.now());
+    _resetsCounter = existing?.resetsServiceCounter ?? true;
+  }
 
   @override
   void dispose() {
@@ -514,12 +621,23 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
     setState(() => _saving = true);
     try {
       AppHaptics.medium();
-      await ref.read(repositoryProvider).addServiceEvent(
-            componentId: widget.component.id,
-            servicedAt: _servicedDate,
-            description: _descriptionController.text,
-            resetsServiceCounter: _resetsCounter,
-          );
+      final existing = widget.existingEvent;
+      if (existing == null) {
+        await ref.read(repositoryProvider).addServiceEvent(
+              componentId: widget.component.id,
+              servicedAt: _servicedDate,
+              description: _descriptionController.text,
+              resetsServiceCounter: _resetsCounter,
+            );
+      } else {
+        await ref.read(repositoryProvider).updateServiceEvent(
+              existing.copyWith(
+                servicedAt: _servicedDate,
+                description: _descriptionController.text.trim(),
+                resetsServiceCounter: _resetsCounter,
+              ),
+            );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -528,8 +646,11 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isEdit = widget.existingEvent != null;
+    final presets = _servicePresetsForCategory(widget.component.category);
+
     return AdaptiveModalScaffold(
-      title: 'Log Service',
+      title: isEdit ? 'Edit Service Event' : 'Log Service',
       isCompact: widget.isCompact,
       primaryLabel: 'Save',
       primaryEnabled: !_saving,
@@ -559,10 +680,26 @@ class _LogServiceDialogState extends ConsumerState<_LogServiceDialog> {
                 child: Text(DateFormat.yMMMd().format(_servicedDate)),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: presets
+                  .map(
+                    (preset) => ActionChip(
+                      label: Text(preset),
+                      onPressed: () {
+                        AppHaptics.selection();
+                        setState(() => _descriptionController.text = preset);
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 10),
             TextFormField(
               controller: _descriptionController,
-              autofocus: !widget.isCompact,
+              autofocus: !widget.isCompact && !isEdit,
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Service Performed *',
@@ -789,6 +926,8 @@ class _ComponentDetailDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(distanceUnitProvider);
+    final dueSoonThreshold = ref.watch(dueSoonThresholdPctProvider) / 100.0;
+    final bikes = ref.watch(bikesStreamProvider).value ?? const [];
     final components = ref.watch(componentsStreamProvider).value ?? const [];
     final rides = ref.watch(ridesStreamProvider).value ?? const [];
     final allServices = ref.watch(serviceEventsStreamProvider).value ?? const [];
@@ -819,6 +958,8 @@ class _ComponentDetailDialog extends ConsumerWidget {
     }
 
     final comp = component;
+    final otherActiveBikes =
+        bikes.where((b) => !b.isArchived && b.id != comp.bikeId).toList();
     final compServices = allServices
         .where((e) => e.componentId == comp.id)
         .toList()
@@ -828,6 +969,7 @@ class _ComponentDetailDialog extends ConsumerWidget {
       component: comp,
       bikeRides: rides,
       componentServices: compServices,
+      dueSoonThreshold: dueSoonThreshold,
     );
 
     final scheme = Theme.of(context).colorScheme;
@@ -890,93 +1032,103 @@ class _ComponentDetailDialog extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _MetricPill(
-                label: 'Total Mileage',
-                value: unit.format(stats.totalDistanceMeters),
-              ),
-              _MetricPill(
-                label: 'Since Last Service',
-                value: unit.format(stats.distanceSinceServiceMeters),
-              ),
-              _MetricPill(
-                label: 'Installed',
-                value: dateFmt.format(comp.installedAt),
-              ),
-              if (comp.retiredAt != null)
-                _MetricPill(
-                  label: 'Retired',
-                  value: dateFmt.format(comp.retiredAt!),
-                ),
-              _MetricPill(
-                label: 'Last Serviced',
-                value: stats.lastServicedAt == null
-                    ? 'Never'
-                    : dateFmt.format(stats.lastServicedAt!),
-              ),
-            ],
-          ),
-          if (stats.serviceIntervalMeters != null && !stats.isRetired) ...[
-            const SizedBox(height: 14),
-            WearProgressBar(stats: stats, unit: unit),
-          ],
-          if (comp.notes.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                comp.notes,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Service History (${compServices.length})',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (!stats.isRetired)
-                FilledButton.tonalIcon(
-                  onPressed: () => showLogServiceDialog(
-                    context,
-                    ref,
-                    component: comp,
-                  ),
-                  icon: const Icon(Icons.build_outlined, size: 17),
-                  label: const Text('Log Service'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
           Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 80, maxHeight: 240),
-              child: compServices.isEmpty
-                  ? Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _MetricPill(
+                        label: 'Total Mileage',
+                        value: unit.format(stats.totalDistanceMeters),
+                      ),
+                      _MetricPill(
+                        label: 'Since Last Service',
+                        value: unit.format(stats.distanceSinceServiceMeters),
+                      ),
+                      _MetricPill(
+                        label: 'Installed',
+                        value: dateFmt.format(comp.installedAt),
+                      ),
+                      if (comp.retiredAt != null)
+                        _MetricPill(
+                          label: 'Retired',
+                          value: dateFmt.format(comp.retiredAt!),
+                        ),
+                      _MetricPill(
+                        label: 'Last Serviced',
+                        value: stats.lastServicedAt == null
+                            ? 'Never'
+                            : dateFmt.format(stats.lastServicedAt!),
+                      ),
+                    ],
+                  ),
+                  if (stats.serviceIntervalMeters != null &&
+                      !stats.isRetired) ...[
+                    const SizedBox(height: 14),
+                    WearProgressBar(stats: stats, unit: unit),
+                  ],
+                  if (comp.notes.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest
+                            .withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       child: Text(
-                        'No service events logged yet.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        comp.notes,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Service History (${compServices.length})',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (!stats.isRetired)
+                        FilledButton.tonalIcon(
+                          onPressed: () => showLogServiceDialog(
+                            context,
+                            ref,
+                            component: comp,
+                          ),
+                          icon: const Icon(Icons.build_outlined, size: 17),
+                          label: const Text('Log Service'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (compServices.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          'No service events logged yet.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ),
                     )
-                  : ListView.separated(
+                  else
+                    ListView.separated(
                       shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                       itemCount: compServices.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
@@ -1005,16 +1157,65 @@ class _ComponentDetailDialog extends ConsumerWidget {
                           subtitle: Text(
                             '${dateFmt.format(event.servicedAt)} • ${event.resetsServiceCounter ? 'Reset counter' : 'Inspection only'}',
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Delete service event',
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            onPressed: () => ref
-                                .read(repositoryProvider)
-                                .deleteServiceEvent(event.id),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Edit service event',
+                                icon:
+                                    const Icon(Icons.edit_outlined, size: 17),
+                                onPressed: () => showLogServiceDialog(
+                                  context,
+                                  ref,
+                                  component: comp,
+                                  existingEvent: event,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete service event',
+                                icon:
+                                    const Icon(Icons.delete_outline, size: 17),
+                                onPressed: () async {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title:
+                                          const Text('Delete Service Event?'),
+                                      content: Text(
+                                        'Remove "${event.description}" (${dateFmt.format(event.servicedAt)}) from service history?',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        FilledButton(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                AppTheme.overdueColor,
+                                          ),
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(true),
+                                          child: const Text('Delete'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed == true) {
+                                    await ref
+                                        .read(repositoryProvider)
+                                        .deleteServiceEvent(event.id);
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                         );
                       },
                     ),
+                ],
+              ),
             ),
           ),
           const Divider(height: 20),
@@ -1074,6 +1275,23 @@ class _ComponentDetailDialog extends ConsumerWidget {
                     icon: const Icon(Icons.edit_outlined, size: 17),
                     label: const Text('Edit'),
                   ),
+                  if (!stats.isRetired && otherActiveBikes.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final newCompId = await showTransferComponentDialog(
+                          context,
+                          ref,
+                          component: comp,
+                          sourceBikeName: bikeName,
+                          carriedMileageMeters: stats.totalDistanceMeters,
+                        );
+                        if (newCompId != null && context.mounted) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                      icon: const Icon(Icons.drive_file_move_outlined, size: 17),
+                      label: const Text('Move Bike'),
+                    ),
                   if (!stats.isRetired)
                     FilledButton.icon(
                       onPressed: () => showRetireReplaceDialog(
@@ -1135,6 +1353,389 @@ class _MetricPill extends StatelessWidget {
                 .titleSmall
                 ?.copyWith(fontWeight: FontWeight.w700)
                 .merge(kTabularFigures),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransferComponentDialog extends ConsumerStatefulWidget {
+  const _TransferComponentDialog({
+    required this.component,
+    required this.sourceBikeName,
+    required this.carriedMileageMeters,
+    required this.isCompact,
+  });
+
+  final BikeComponent component;
+  final String sourceBikeName;
+  final double carriedMileageMeters;
+  final bool isCompact;
+
+  @override
+  ConsumerState<_TransferComponentDialog> createState() =>
+      _TransferComponentDialogState();
+}
+
+class _TransferComponentDialogState
+    extends ConsumerState<_TransferComponentDialog> {
+  int? _targetBikeId;
+  DateTime _transferDate = DateTime.now();
+  bool _saving = false;
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _transferDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 30)),
+    );
+    if (picked != null) {
+      setState(() => _transferDate = MileageCalculator.endOfDay(picked));
+    }
+  }
+
+  Future<void> _submit(List<Bike> candidates) async {
+    if (_targetBikeId == null) return;
+    final targetBike = candidates.firstWhere((b) => b.id == _targetBikeId);
+    setState(() => _saving = true);
+    try {
+      AppHaptics.medium();
+      final newId = await ref.read(repositoryProvider).transferComponentToBike(
+            componentId: widget.component.id,
+            targetBikeId: targetBike.id,
+            sourceBikeName: widget.sourceBikeName,
+            targetBikeName: targetBike.name,
+            transferDate: _transferDate,
+            carriedMileageMeters: widget.carriedMileageMeters,
+          );
+      if (mounted) Navigator.of(context).pop(newId);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = ref.watch(distanceUnitProvider);
+    final bikes = (ref.watch(bikesStreamProvider).value ?? const [])
+        .where((b) => !b.isArchived && b.id != widget.component.bikeId)
+        .toList();
+
+    if (_targetBikeId == null && bikes.isNotEmpty) {
+      _targetBikeId = bikes.first.id;
+    }
+
+    return AdaptiveModalScaffold(
+      title: 'Move to Another Bike',
+      isCompact: widget.isCompact,
+      primaryLabel: 'Move',
+      primaryEnabled: !_saving && bikes.isNotEmpty && _targetBikeId != null,
+      onPrimary: () => _submit(bikes),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Retires "${widget.component.name}" on ${widget.sourceBikeName} and installs it on the destination bike carrying over its exact ${unit.format(widget.carriedMileageMeters)} of wear.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<int>(
+            initialValue: bikes.any((b) => b.id == _targetBikeId)
+                ? _targetBikeId
+                : (bikes.isNotEmpty ? bikes.first.id : null),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Destination Bicycle'),
+            items: bikes
+                .map(
+                  (b) => DropdownMenuItem(
+                    value: b.id,
+                    child: Text(b.name, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) => setState(() => _targetBikeId = v),
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: _pickDate,
+            borderRadius: BorderRadius.circular(10),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Transfer Date',
+                suffixIcon: Icon(Icons.calendar_today, size: 18),
+              ),
+              child: Text(DateFormat.yMMMd().format(_transferDate)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StarterKitItem {
+  _StarterKitItem({
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.intervalMeters,
+    required this.selected,
+  });
+
+  final String name;
+  final String category;
+  final String description;
+  final double? intervalMeters;
+  bool selected;
+}
+
+class _StarterComponentKitDialog extends ConsumerStatefulWidget {
+  const _StarterComponentKitDialog({
+    required this.bike,
+    this.firstRideDate,
+    required this.isCompact,
+  });
+
+  final Bike bike;
+  final DateTime? firstRideDate;
+  final bool isCompact;
+
+  @override
+  ConsumerState<_StarterComponentKitDialog> createState() =>
+      _StarterComponentKitDialogState();
+}
+
+class _StarterComponentKitDialogState
+    extends ConsumerState<_StarterComponentKitDialog> {
+  late List<_StarterKitItem> _items;
+  late DateTime _installDate;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _installDate = widget.firstRideDate != null
+        ? MileageCalculator.startOfDay(widget.firstRideDate!)
+        : MileageCalculator.startOfDay(DateTime.now());
+    _items = _buildPresetsForBikeType(widget.bike.bikeType);
+  }
+
+  static List<_StarterKitItem> _buildPresetsForBikeType(String bikeType) {
+    final lower = bikeType.toLowerCase();
+    final isMtb = lower.contains('mountain');
+    final isCargo = lower.contains('cargo') || lower.contains('e-bike');
+    final isRoadOrGravel =
+        lower.contains('road') || lower.contains('gravel') || lower.contains('touring');
+
+    double? intervalFor(String cat) =>
+        findCategoryPreset(cat)?.suggestedIntervalMeters;
+
+    return [
+      _StarterKitItem(
+        name: isCargo ? 'Heavy-Duty Chain' : 'Drive Chain',
+        category: 'Chain',
+        description: 'Primary drivetrain chain',
+        intervalMeters: intervalFor('Chain'),
+        selected: true,
+      ),
+      _StarterKitItem(
+        name: 'Front Tire',
+        category: 'Front Tire',
+        description: isMtb
+            ? 'Front trail tire'
+            : isCargo
+                ? 'Front cargo tire'
+                : 'Front tire',
+        intervalMeters: intervalFor('Front Tire'),
+        selected: true,
+      ),
+      _StarterKitItem(
+        name: 'Rear Tire',
+        category: 'Rear Tire',
+        description: isMtb
+            ? 'Rear trail tire'
+            : isCargo
+                ? 'Rear cargo tire'
+                : 'Rear tire',
+        intervalMeters: intervalFor('Rear Tire'),
+        selected: true,
+      ),
+      _StarterKitItem(
+        name: 'Brake Pads',
+        category: 'Brake Pads',
+        description: isCargo ? 'Sintered e-cargo brake pads' : 'Front & rear brake pads',
+        intervalMeters: intervalFor('Brake Pads'),
+        selected: true,
+      ),
+      _StarterKitItem(
+        name: 'Cassette',
+        category: 'Cassette',
+        description: 'Rear gear cluster',
+        intervalMeters: intervalFor('Cassette'),
+        selected: true,
+      ),
+      _StarterKitItem(
+        name: 'Tubeless Sealant',
+        category: 'Tubeless Sealant',
+        description: 'Front & rear tire sealant',
+        intervalMeters: intervalFor('Tubeless Sealant'),
+        selected: isMtb || lower.contains('gravel'),
+      ),
+      _StarterKitItem(
+        name: 'Brake Rotors',
+        category: 'Brake Rotors',
+        description: 'Front & rear disc rotors',
+        intervalMeters: intervalFor('Brake Rotors'),
+        selected: isCargo || isMtb,
+      ),
+      _StarterKitItem(
+        name: isRoadOrGravel ? 'Bar Tape' : 'Handlebar Grips',
+        category: 'Bar Tape / Grips',
+        description: isRoadOrGravel ? 'Handlebar tape' : 'Lock-on grips',
+        intervalMeters: intervalFor('Bar Tape / Grips'),
+        selected: isRoadOrGravel,
+      ),
+      _StarterKitItem(
+        name: 'Bottom Bracket',
+        category: 'Bottom Bracket',
+        description: 'Crankset bearings',
+        intervalMeters: intervalFor('Bottom Bracket'),
+        selected: false,
+      ),
+      if (isMtb) ...[
+        _StarterKitItem(
+          name: 'Suspension Fork',
+          category: 'Fork',
+          description: 'Front suspension fork lowers & damper',
+          intervalMeters: intervalFor('Fork'),
+          selected: true,
+        ),
+        _StarterKitItem(
+          name: 'Rear Shock',
+          category: 'Rear Shock',
+          description: 'Rear shock air can & damper',
+          intervalMeters: intervalFor('Rear Shock'),
+          selected: false,
+        ),
+      ],
+    ];
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _installDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() => _installDate = MileageCalculator.startOfDay(picked));
+    }
+  }
+
+  Future<void> _save() async {
+    final chosen = _items.where((i) => i.selected).toList();
+    if (chosen.isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      AppHaptics.medium();
+      await ref.read(repositoryProvider).addComponentsBatch(
+            bikeId: widget.bike.id,
+            installedAt: _installDate,
+            items: chosen
+                .map(
+                  (i) => NewReplacementComponent(
+                    name: i.name,
+                    category: i.category,
+                    description: i.description,
+                    serviceIntervalMeters: i.intervalMeters,
+                  ),
+                )
+                .toList(),
+          );
+      if (mounted) Navigator.of(context).pop(chosen.length);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = ref.watch(distanceUnitProvider);
+    final selectedCount = _items.where((i) => i.selected).length;
+    final dateFmt = DateFormat.yMMMd();
+
+    return AdaptiveModalScaffold(
+      title: 'Starter Component Kit',
+      isCompact: widget.isCompact,
+      primaryLabel: 'Add ($selectedCount)',
+      primaryEnabled: !_saving && selectedCount > 0,
+      onPrimary: _save,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Quickly add standard wear parts to ${widget.bike.name} (${widget.bike.bikeType}). You can edit names or intervals any time.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Shared Install Date',
+                      suffixIcon: Icon(Icons.calendar_today, size: 17),
+                    ),
+                    child: Text(dateFmt.format(_installDate)),
+                  ),
+                ),
+              ),
+              if (widget.firstRideDate != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () => setState(
+                    () => _installDate =
+                        MileageCalculator.startOfDay(widget.firstRideDate!),
+                  ),
+                  child: const Text('First Ride'),
+                ),
+              ],
+              const SizedBox(width: 6),
+              OutlinedButton(
+                onPressed: () => setState(
+                  () => _installDate =
+                      MileageCalculator.startOfDay(DateTime.now()),
+                ),
+                child: const Text('Today'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ..._items.map(
+            (item) => CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: item.selected,
+              onChanged: (v) => setState(() => item.selected = v ?? false),
+              title: Text(
+                item.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                item.intervalMeters == null
+                    ? item.category
+                    : '${item.category} • Service every ${unit.format(item.intervalMeters!, decimals: 0)}',
+              ),
+            ),
           ),
         ],
       ),

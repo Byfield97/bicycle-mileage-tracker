@@ -115,6 +115,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           title: 'Fleet Annual & Lifetime Mileage',
           breakdown: breakdown,
           unit: unit,
+          onViewYearRides: (year) {
+            ref.read(ridesFilterYearProvider.notifier).setYear(year);
+            ref.read(navIndexProvider.notifier).setIndex(2);
+          },
         );
 
         return AppPage(

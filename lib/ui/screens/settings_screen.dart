@@ -191,7 +191,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _showSnack('Disconnected Strava.');
   }
 
-  Future<void> _syncStravaNow() async {
+  Future<void> _syncStravaNow({bool forceFullLookback = false}) async {
     setState(() => _stravaBusy = true);
     try {
       final summary =
@@ -202,6 +202,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
                 dueSoonThreshold:
                     ref.read(dueSoonThresholdPctProvider) / 100.0,
+                forceFullLookback: forceFullLookback,
               );
       await _refreshCloudStatuses();
       _showSnack(_formatSyncSummary(summary));
@@ -251,7 +252,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _showSnack('Disconnected Ride with GPS.');
   }
 
-  Future<void> _syncRwgpsNow() async {
+  Future<void> _syncRwgpsNow({bool forceFullLookback = false}) async {
     setState(() => _rwgpsBusy = true);
     try {
       final summary =
@@ -262,6 +263,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 dockBadgeEnabled: ref.read(dockBadgeEnabledProvider),
                 dueSoonThreshold:
                     ref.read(dueSoonThresholdPctProvider) / 100.0,
+                forceFullLookback: forceFullLookback,
               );
       await _refreshCloudStatuses();
       _showSnack(_formatSyncSummary(summary));
@@ -612,6 +614,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await ref.read(repositoryProvider).deleteAllUserData();
       await ref.read(bikePhotoStorageProvider).deleteAllPhotos();
+      await ref.read(alertServiceProvider).clearNotifiedHistory();
+      await ref
+          .read(alertServiceProvider)
+          .syncDockBadge(alertCount: 0, dockBadgeEnabled: false);
       ref.read(selectedBikeIdProvider.notifier).select(null);
       _showSnack('All local user data and bike photos have been deleted.');
     } catch (e) {
@@ -861,6 +867,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   label: const Text('Sync Strava Now'),
                                 ),
                                 OutlinedButton(
+                                  onPressed: _stravaBusy
+                                      ? null
+                                      : () =>
+                                          _syncStravaNow(forceFullLookback: true),
+                                  child: const Text('Re-sync Full Lookback'),
+                                ),
+                                OutlinedButton(
                                   onPressed:
                                       _stravaBusy ? null : _disconnectStrava,
                                   child: const Text('Disconnect'),
@@ -1084,6 +1097,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         )
                                       : const Icon(Icons.sync, size: 15),
                                   label: const Text('Sync RWGPS Now'),
+                                ),
+                                OutlinedButton(
+                                  onPressed: _rwgpsBusy
+                                      ? null
+                                      : () =>
+                                          _syncRwgpsNow(forceFullLookback: true),
+                                  child: const Text('Re-sync Full Lookback'),
                                 ),
                                 OutlinedButton(
                                   onPressed:

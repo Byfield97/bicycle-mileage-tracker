@@ -2,6 +2,7 @@ import 'package:bicycle_mileage_tracker/data/database/app_database.dart';
 import 'package:bicycle_mileage_tracker/data/repositories/tracker_repository.dart';
 import 'package:bicycle_mileage_tracker/domain/models/distance_unit.dart';
 import 'package:bicycle_mileage_tracker/domain/services/json_backup_service.dart';
+import 'package:bicycle_mileage_tracker/domain/services/mileage_calculator.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,5 +221,122 @@ void main() {
     expect(await v1Repo.getAllServiceEvents(), isEmpty);
     expect(await v1Repo.getAllRides(), isEmpty);
     expect(await v1Repo.getAllTombstones(), isEmpty);
+  });
+
+  test(
+      'supports starter kit batch add, service event editing, and mileage-preserving transfer between bikes',
+      () async {
+    final bikeAId = await repo.addBike(name: 'Road Bike A', bikeType: 'Road');
+    final bikeBId = await repo.addBike(name: 'Gravel Bike B', bikeType: 'Gravel');
+
+    // Batch insert starter kit components
+    final kitIds = await repo.addComponentsBatch(
+      bikeId: bikeAId,
+      installedAt: DateTime(2026, 1, 1),
+      items: [
+        NewReplacementComponent(
+          name: 'Favero Assioma Pedals',
+          category: 'Pedals',
+          description: 'Dual-sided power meter pedals',
+          serviceIntervalMeters: DistanceUnit.miles.toMeters(5000),
+        ),
+        const NewReplacementComponent(
+          name: 'Drive Chain',
+          category: 'Chain',
+          description: '12-speed chain',
+        ),
+      ],
+    );
+    expect(kitIds.length, 2);
+
+    // Log and then edit a service event
+    final pedalCompId = kitIds.first;
+    final svcId = await repo.addServiceEvent(
+      componentId: pedalCompId,
+      servicedAt: DateTime(2026, 1, 15),
+      description: 'Initial check',
+      resetsServiceCounter: false,
+    );
+    final savedSvc = (await repo.getAllServiceEvents())
+        .firstWhere((e) => e.id == svcId);
+    await repo.updateServiceEvent(
+      savedSvc.copyWith(
+        description: 'Bearing grease & calibration',
+        resetsServiceCounter: true,
+      ),
+    );
+    final editedSvc = (await repo.getAllServiceEvents())
+        .firstWhere((e) => e.id == svcId);
+    expect(editedSvc.description, 'Bearing grease & calibration');
+    expect(editedSvc.resetsServiceCounter, isTrue);
+
+    // Rides on Bike A (100 mi) and Bike B before transfer (200 mi, must NOT count on transferred pedals!)
+    await repo.addManualRide(
+      bikeId: bikeAId,
+      name: 'Bike A Century',
+      rideDate: DateTime(2026, 2, 1),
+      distanceMeters: DistanceUnit.miles.toMeters(100),
+    );
+    await repo.addManualRide(
+      bikeId: bikeBId,
+      name: 'Bike B Prior Ride',
+      rideDate: DateTime(2026, 2, 10),
+      distanceMeters: DistanceUnit.miles.toMeters(200),
+    );
+
+    final transferDate = DateTime(2026, 3, 1, 12, 0);
+    final carriedMeters = DistanceUnit.miles.toMeters(100);
+    final transferredCompId = await repo.transferComponentToBike(
+      componentId: pedalCompId,
+      targetBikeId: bikeBId,
+      sourceBikeName: 'Road Bike A',
+      targetBikeName: 'Gravel Bike B',
+      transferDate: transferDate,
+      carriedMileageMeters: carriedMeters,
+    );
+
+    // Ride on Bike B AFTER transfer (50 mi) and on Bike A AFTER transfer (75 mi)
+    await repo.addManualRide(
+      bikeId: bikeBId,
+      name: 'Bike B Post-Transfer Ride',
+      rideDate: DateTime(2026, 3, 10),
+      distanceMeters: DistanceUnit.miles.toMeters(50),
+    );
+    await repo.addManualRide(
+      bikeId: bikeAId,
+      name: 'Bike A Post-Transfer Ride',
+      rideDate: DateTime(2026, 3, 12),
+      distanceMeters: DistanceUnit.miles.toMeters(75),
+    );
+
+    final allComps = await repo.getAllComponents();
+    final allRides = await repo.getAllRides();
+    final oldPedals = allComps.firstWhere((c) => c.id == pedalCompId);
+    final newPedals = allComps.firstWhere((c) => c.id == transferredCompId);
+
+    // Old pedals on Bike A are retired at transferDate and locked to 100 mi
+    expect(oldPedals.retiredAt, transferDate);
+    final oldStats = MileageCalculator.computeComponentStats(
+      component: oldPedals,
+      bikeRides: allRides,
+      componentServices: const [],
+    );
+    expect(
+      DistanceUnit.miles.fromMeters(oldStats.totalDistanceMeters),
+      closeTo(100.0, 0.01),
+    );
+
+    // New pedals on Bike B carry 100 mi + 50 mi post-transfer = 150 mi (ignoring Bike B's 200 mi pre-transfer ride!)
+    expect(newPedals.bikeId, bikeBId);
+    expect(newPedals.retiredAt, isNull);
+    final newStats = MileageCalculator.computeComponentStats(
+      component: newPedals,
+      bikeRides: allRides,
+      componentServices: const [],
+    );
+    expect(
+      DistanceUnit.miles.fromMeters(newStats.totalDistanceMeters),
+      closeTo(150.0, 0.01),
+    );
   });
 }

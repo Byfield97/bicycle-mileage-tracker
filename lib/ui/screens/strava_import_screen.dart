@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/repositories/tracker_repository.dart';
+import '../../domain/models/bike_bar_style.dart';
 import '../../domain/models/distance_unit.dart';
 import '../../domain/services/strava_csv_parser.dart';
 import '../../state/providers.dart';
@@ -209,9 +210,19 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
             final name = decision.newBikeName.trim().isEmpty
                 ? (gearKey.isEmpty ? 'My Bicycle' : gearKey)
                 : decision.newBikeName.trim();
+            final gearActs = result.newActivities
+                .where((a) => a.gearName == gearKey)
+                .toList();
+            final inferredType = _inferBikeTypeForActivities(name, gearActs);
+            final inferredStyle = inferBikeBarStyle(
+              name: name,
+              bikeType: inferredType,
+            );
             final newBikeId = await repo.addBike(
               name: name,
+              bikeType: inferredType,
               stravaGearName: gearKey.isEmpty ? null : gearKey,
+              iconStyle: inferredStyle.storageKey,
             );
             gearToBikeId[gearKey] = newBikeId;
             bikesCreated++;
@@ -261,6 +272,32 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
       _fileName = null;
       _gearDecisions.clear();
     });
+  }
+
+  static String _inferBikeTypeForActivities(
+    String bikeName,
+    List<ParsedStravaActivity> activities,
+  ) {
+    final lowerName = bikeName.toLowerCase();
+    if (lowerName.contains('e-cargo') || lowerName.contains('ecargo')) {
+      return 'E-Cargo Bike';
+    }
+    if (lowerName.contains('cargo')) return 'Cargo Bike';
+    if (lowerName.contains('gravel')) return 'Gravel';
+    if (lowerName.contains('mtb') || lowerName.contains('mountain')) {
+      return 'Mountain';
+    }
+    if (lowerName.contains('e-bike') || lowerName.contains('ebike')) {
+      return 'E-Bike';
+    }
+    for (final act in activities) {
+      final t = act.activityType.toLowerCase();
+      if (t.contains('gravel')) return 'Gravel';
+      if (t.contains('mountain')) return 'Mountain';
+      if (t.contains('e-bike')) return 'E-Bike';
+      if (t.contains('virtual')) return 'Indoor Trainer';
+    }
+    return 'Road';
   }
 
   @override

@@ -355,6 +355,7 @@ class AnnualMileageBreakdownCard extends StatefulWidget {
     required this.breakdown,
     required this.unit,
     this.onYearSelected,
+    this.onViewYearRides,
     this.accentColor,
   });
 
@@ -362,6 +363,7 @@ class AnnualMileageBreakdownCard extends StatefulWidget {
   final LifetimeMileageBreakdown breakdown;
   final DistanceUnit unit;
   final ValueChanged<int>? onYearSelected;
+  final ValueChanged<int>? onViewYearRides;
   final Color? accentColor;
 
   @override
@@ -662,6 +664,12 @@ class _AnnualMileageBreakdownCardState
                                   ?.copyWith(color: scheme.onSurfaceVariant)
                                   .merge(kTabularFigures),
                             ),
+                            if (widget.onViewYearRides != null)
+                              TextButton(
+                                onPressed: () =>
+                                    widget.onViewYearRides!(activeStat!.year),
+                                child: Text('View ${activeStat.year} Rides →'),
+                              ),
                           ],
                         ),
                       ),

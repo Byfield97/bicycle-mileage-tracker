@@ -533,6 +533,12 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
     final bike = stats.bike;
     final bikeAccent = colorFromHex(bike.accentColorHex);
     final bikeRides = allRides.where((r) => r.bikeId == bike.id).toList();
+    DateTime? firstRideDate;
+    for (final r in bikeRides) {
+      if (firstRideDate == null || r.rideDate.isBefore(firstRideDate)) {
+        firstRideDate = r.rideDate;
+      }
+    }
     final scheme = Theme.of(context).colorScheme;
     final isCompact = AdaptiveLayout.isCompact(context);
 
@@ -642,6 +648,22 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                         ref,
                         existingBike: bike,
                       );
+                    case 'starter_kit':
+                      final added = await showStarterComponentKitDialog(
+                        context,
+                        ref,
+                        bike: bike,
+                        firstRideDate: firstRideDate,
+                      );
+                      if (added != null && added > 0 && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
+                            ),
+                          ),
+                        );
+                      }
                     case 'archive':
                       await ref.read(repositoryProvider).setBikeArchived(
                             bike.id,
@@ -658,6 +680,14 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                       dense: true,
                       leading: Icon(Icons.edit_outlined),
                       title: Text('Edit Bicycle'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'starter_kit',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.checklist_rounded),
+                      title: Text('Add Starter Component Kit'),
                     ),
                   ),
                   PopupMenuItem(
@@ -716,6 +746,28 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add Component'),
               ),
+              if (!isCompact)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final added = await showStarterComponentKitDialog(
+                      context,
+                      ref,
+                      bike: bike,
+                      firstRideDate: firstRideDate,
+                    );
+                    if (added != null && added > 0 && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Added $added starter ${added == 1 ? 'component' : 'components'} to ${bike.name}.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.checklist_rounded, size: 17),
+                  label: const Text('Starter Kit'),
+                ),
               OutlinedButton.icon(
                 onPressed: () => showRideEditorDialog(
                   context,
@@ -804,6 +856,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
           bike: bike,
           components: stats.activeComponents,
           isRetiredTab: false,
+          firstRideDate: firstRideDate,
         ),
         SingleChildScrollView(
           padding: EdgeInsets.all(isCompact ? 14 : 20),
@@ -950,11 +1003,13 @@ class _ComponentsTab extends ConsumerWidget {
     required this.bike,
     required this.components,
     required this.isRetiredTab,
+    this.firstRideDate,
   });
 
   final Bike bike;
   final List<ComponentMileageStats> components;
   final bool isRetiredTab;
+  final DateTime? firstRideDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -997,6 +1052,18 @@ class _ComponentsTab extends ConsumerWidget {
                     ),
                     icon: const Icon(Icons.add),
                     label: const Text('Add First Component'),
+                  ),
+            secondaryAction: isRetiredTab
+                ? null
+                : OutlinedButton.icon(
+                    onPressed: () => showStarterComponentKitDialog(
+                      context,
+                      ref,
+                      bike: bike,
+                      firstRideDate: firstRideDate,
+                    ),
+                    icon: const Icon(Icons.checklist_rounded, size: 18),
+                    label: const Text('Quick Add Starter Kit'),
                   ),
           ),
         ],
@@ -1350,6 +1417,8 @@ class _BikeRidesTab extends ConsumerWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final ride = rides[index];
+        final isStrava = ride.source == 'strava';
+        final isRwgps = ride.source == 'rwgps';
         final tile = Card(
           clipBehavior: Clip.antiAlias,
           child: ListTile(
@@ -1361,17 +1430,23 @@ class _BikeRidesTab extends ConsumerWidget {
                     )
                 : null,
             leading: CircleAvatar(
-              backgroundColor: ride.source == 'strava'
+              backgroundColor: isStrava
                   ? AppTheme.stravaOrange.withValues(alpha: 0.14)
-                  : Theme.of(context).colorScheme.primaryContainer,
+                  : isRwgps
+                      ? AppTheme.rwgpsGreen.withValues(alpha: 0.16)
+                      : Theme.of(context).colorScheme.primaryContainer,
               child: Icon(
-                ride.source == 'strava'
+                isStrava
                     ? Icons.cloud_done_outlined
-                    : Icons.edit_calendar_outlined,
+                    : isRwgps
+                        ? Icons.explore_outlined
+                        : Icons.edit_calendar_outlined,
                 size: 18,
-                color: ride.source == 'strava'
+                color: isStrava
                     ? AppTheme.stravaOrange
-                    : Theme.of(context).colorScheme.onPrimaryContainer,
+                    : isRwgps
+                        ? AppTheme.rwgpsGreen
+                        : Theme.of(context).colorScheme.onPrimaryContainer,
               ),
             ),
             title: Text(
@@ -1429,8 +1504,35 @@ class _BikeRidesTab extends ConsumerWidget {
                       IconButton(
                         tooltip: 'Delete ride',
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        onPressed: () =>
-                            ref.read(repositoryProvider).deleteRide(ride.id),
+                        onPressed: () async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Delete Ride?'),
+                              content: Text(
+                                'Remove "${ride.name}" from ${bike.name}?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppTheme.overdueColor,
+                                  ),
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            await ref
+                                .read(repositoryProvider)
+                                .deleteRide(ride.id);
+                          }
+                        },
                       ),
                     ],
                   ),

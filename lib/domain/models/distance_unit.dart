@@ -39,12 +39,17 @@ enum DistanceUnit {
     return includeUnit ? '$formatted $shortLabel' : formatted;
   }
 
+  String get elevationShortLabel => this == DistanceUnit.miles ? 'ft' : 'm';
+
+  double elevationFromMeters(double meters) =>
+      this == DistanceUnit.miles ? meters * 3.280839895 : meters;
+
+  double elevationToMeters(double valueInUnit) =>
+      this == DistanceUnit.miles ? valueInUnit / 3.280839895 : valueInUnit;
+
   String formatElevation(double meters) {
-    if (this == DistanceUnit.miles) {
-      final feet = meters * 3.280839895;
-      return '${NumberFormat('#,##0').format(feet)} ft';
-    }
-    return '${NumberFormat('#,##0').format(meters)} m';
+    final val = elevationFromMeters(meters);
+    return '${NumberFormat('#,##0').format(val)} $elevationShortLabel';
   }
 
   static DistanceUnit fromStorageKey(String? key) {
