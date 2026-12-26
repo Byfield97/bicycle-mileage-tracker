@@ -19,7 +19,6 @@ import '../widgets/bicycle_app_icon.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/component_dialogs.dart';
 import '../widgets/ride_dialogs.dart';
-import 'ios_bottom_bar.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -298,27 +297,52 @@ class _AppShellState extends ConsumerState<AppShell> {
             );
           }
 
-          // Compact / iPhone layout (Liquid Glass floating tab bar + `+` orb)
+          // Narrow window fallback navigation bar
           return Scaffold(
-            extendBody: true,
             backgroundColor: apple.groupedBackground,
             body: Stack(
               children: [
-                SafeArea(
-                  bottom: false,
-                  child: IndexedStack(
-                    index: navIndex,
-                    children: _screens,
-                  ),
+                IndexedStack(
+                  index: navIndex,
+                  children: _screens,
                 ),
-                const AppToastOverlay(bottomInset: 98),
+                const AppToastOverlay(bottomInset: 18),
               ],
             ),
-            bottomNavigationBar: IOSWorkshopBottomBar(
-              selectedNavIndex: navIndex,
-              alertCount: alertCount,
-              overdueCount: fleet?.overdueCount ?? 0,
-              onSelectNavIndex: goTo,
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: navIndex.clamp(0, 4),
+              onDestinationSelected: goTo,
+              destinations: [
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: alertCount > 0,
+                    label: Text('$alertCount'),
+                    child: const Icon(Icons.speed_outlined),
+                  ),
+                  selectedIcon: const Icon(Icons.speed_rounded),
+                  label: 'Dashboard',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.pedal_bike_outlined),
+                  selectedIcon: Icon(Icons.pedal_bike_rounded),
+                  label: 'Bicycles',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.route_outlined),
+                  selectedIcon: Icon(Icons.route_rounded),
+                  label: 'Rides',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.file_upload_outlined),
+                  selectedIcon: Icon(Icons.file_upload_rounded),
+                  label: 'Import',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.tune_outlined),
+                  selectedIcon: Icon(Icons.tune_rounded),
+                  label: 'Settings',
+                ),
+              ],
             ),
           );
         },

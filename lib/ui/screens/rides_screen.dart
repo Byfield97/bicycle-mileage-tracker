@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../data/database/app_database.dart';
 import '../../domain/models/distance_unit.dart';
@@ -76,19 +75,6 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
     final fileName = 'velotracker_rides_$stamp.csv';
 
     try {
-      if (Platform.isIOS || Platform.isAndroid) {
-        final docs = await getApplicationDocumentsDirectory();
-        final file = File(p.join(docs.path, fileName));
-        await file.writeAsString(csvText);
-        if (!mounted) return;
-        showAppToast(
-          context,
-          'Exported ${rides.length} rides to $fileName.',
-          kind: AppNotificationKind.success,
-        );
-        return;
-      }
-
       final location = await getSaveLocation(
         suggestedName: fileName,
         acceptedTypeGroups: const [

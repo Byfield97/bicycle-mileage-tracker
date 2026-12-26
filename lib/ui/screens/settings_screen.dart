@@ -4,8 +4,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../data/import/ride_auto_import_coordinator.dart';
 import '../../data/import/rwgps_api_service.dart';
@@ -464,20 +462,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final json = await JsonBackupService.exportToJson(
         ref.read(repositoryProvider),
       );
-
-      if (Platform.isIOS || Platform.isAndroid) {
-        // Save directly into the app's Documents folder (exposed in Apple Files
-        // via UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace).
-        final docsDir = await getApplicationDocumentsDirectory();
-        final outFile = File(p.join(docsDir.path, fileName));
-        await outFile.writeAsString(json);
-        _showSnack(
-          Platform.isIOS
-              ? 'Saved to Files → On My iPhone → VeloTracker/$fileName'
-              : 'Backup saved to ${outFile.path}',
-        );
-        return;
-      }
 
       final location = await getSaveLocation(
         suggestedName: fileName,
@@ -1573,7 +1557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 GroupedSection(
                   header: 'Maintenance Alerts',
                   footer:
-                      'Receive native macOS/iOS notifications once per service cycle whenever a component crosses its "Due Soon" or "Overdue" threshold.',
+                      'Receive native macOS notifications once per service cycle whenever a component crosses its "Due Soon" or "Overdue" threshold.',
                   children: [
                     GroupedRow(
                       leading: Icons.notifications_active_outlined,
@@ -1595,13 +1579,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         },
                       ),
                     ),
-                    if (Platform.isMacOS || Platform.isIOS)
+                    if (Platform.isMacOS)
                       GroupedRow(
                         leading: Icons.mark_chat_unread_outlined,
                         iconColor: AppTheme.dueSoonColor,
-                        title: Platform.isMacOS
-                            ? 'macOS Dock Icon Alert Badge'
-                            : 'App Icon Alert Badge',
+                        title: 'macOS Dock Icon Alert Badge',
                         subtitle:
                             'Display the count of Due Soon & Overdue components on the app icon.',
                         trailing: Switch.adaptive(
@@ -1737,7 +1719,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     GroupedRow(
                       title: 'Test System Notification',
-                      subtitle: 'Verify macOS / iOS banner & bell delivery',
+                      subtitle: 'Verify macOS banner & bell delivery',
                       stackTrailingOnCompact: true,
                       trailing: OutlinedButton(
                         onPressed: _sendTestNotification,
@@ -1778,7 +1760,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               SizedBox(width: isCompact ? 12 : 10),
                               Expanded(
                                 child: Text(
-                                  'iCloud Sync (macOS & iOS)',
+                                  'iCloud Sync (macOS)',
                                   style: TextStyle(
                                     fontSize: isCompact ? 16 : 13,
                                     fontWeight: FontWeight.w500,
@@ -1797,25 +1779,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            Platform.isIOS
-                                ? 'Bidirectional merge sync of bikes, components, service history, rides, and bike photos using your Apple iCloud Documents Container.'
-                                : 'Bidirectional merge sync via Apple\'s native iCloud Container or an iCloud Drive folder bookmark on macOS.',
+                            'Bidirectional merge sync via Apple\'s native iCloud Container or an iCloud Drive folder bookmark on macOS.',
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
-                          if (Platform.isIOS &&
-                              !(icloud?.isConnected ?? false)) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Enable iCloud Documents in Xcode Signing & Capabilities with your Apple Developer Team to activate automatic Mac ↔ iPhone sync.',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: apple.accent),
-                            ),
-                          ],
                           if (icloud?.locationDescription != null) ...[
                             const SizedBox(height: 6),
                             Text(
@@ -2231,7 +2200,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Native macOS & iOS workshop app built with Flutter & local SQLite (Drift), Strava & RWGPS auto-import, and iCloud + Google Drive sync.',
+                                  'Native macOS workshop app built with Flutter & local SQLite (Drift), Strava & RWGPS auto-import, and iCloud + Google Drive sync.',
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodySmall

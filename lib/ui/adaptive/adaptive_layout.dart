@@ -1,13 +1,9 @@
-import 'dart:io';
-
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/liquid_glass.dart';
 
-/// Centralized responsive breakpoints & iOS-native adaptive presentation helpers.
+/// Centralized responsive breakpoints & adaptive modal presentation helpers.
 class AdaptiveLayout {
   const AdaptiveLayout._();
 
@@ -20,17 +16,7 @@ class AdaptiveLayout {
   static bool isExpanded(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= expandedBreakpoint;
 
-  static bool get isMobilePlatform => Platform.isIOS || Platform.isAndroid;
-  static bool get isIOS => Platform.isIOS;
-
-  /// Pushes a route using [CupertinoPageRoute] on Apple platforms (giving
-  /// native iOS left-edge swipe-to-go-back) and [MaterialPageRoute] elsewhere.
   static Future<T?> push<T>(BuildContext context, WidgetBuilder builder) {
-    if (Platform.isIOS || Platform.isMacOS) {
-      return Navigator.of(context).push<T>(
-        CupertinoPageRoute<T>(builder: builder),
-      );
-    }
     return Navigator.of(context).push<T>(
       MaterialPageRoute<T>(builder: builder),
     );
@@ -274,25 +260,13 @@ class AdaptiveModalScaffold extends StatelessWidget {
   }
 }
 
-/// Mobile haptic feedback helper (no-op on desktop).
+/// Desktop-safe haptics helper (no-op on macOS).
 class AppHaptics {
   const AppHaptics._();
 
-  static void selection() {
-    if (AdaptiveLayout.isMobilePlatform) {
-      HapticFeedback.selectionClick();
-    }
-  }
+  static void selection() {}
 
-  static void light() {
-    if (AdaptiveLayout.isMobilePlatform) {
-      HapticFeedback.lightImpact();
-    }
-  }
+  static void light() {}
 
-  static void medium() {
-    if (AdaptiveLayout.isMobilePlatform) {
-      HapticFeedback.mediumImpact();
-    }
-  }
+  static void medium() {}
 }

@@ -81,6 +81,12 @@ void main() {
     expect(find.textContaining('S/N: SN-12345'), findsOneWidget);
     expect(find.text('50.0 mi'), findsOneWidget);
 
+    // Navigate to Import CSV tab and verify desktop dropzone renders cleanly
+    await tester.tap(find.text('Import CSV'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('Drop your Strava activities.csv here'), findsOneWidget);
+
     // Navigate to Settings and switch to Kilometers
     await tester.tap(find.text('Settings'));
     await tester.pump();

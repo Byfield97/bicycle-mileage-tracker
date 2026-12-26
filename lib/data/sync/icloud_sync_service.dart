@@ -25,10 +25,10 @@ class ICloudStatus {
   final DateTime? lastSyncedAt;
 }
 
-/// Bridges Flutter to Apple iCloud sync on macOS and iOS:
+/// Bridges Flutter to Apple iCloud sync on macOS:
 /// 1. Uses Apple's native iCloud Ubiquity Container (`FileManager` +
 ///    `NSFileCoordinator`) automatically whenever the app is signed with an
-///    Apple Developer iCloud capability (macOS & iOS).
+///    Apple Developer iCloud capability.
 /// 2. On macOS builds without a paid Apple Developer iCloud provisioning
 ///    profile, seamlessly supports a user-selected iCloud Drive folder persisted
 ///    via a macOS security-scoped bookmark so sync works immediately.
@@ -45,7 +45,7 @@ class ICloudSyncService implements CloudSyncBackend {
   @override
   String get displayName => 'iCloud';
 
-  bool get isSupportedPlatform => Platform.isMacOS || Platform.isIOS;
+  bool get isSupportedPlatform => Platform.isMacOS;
 
   Future<ICloudStatus> getStatus() async {
     if (!isSupportedPlatform) {

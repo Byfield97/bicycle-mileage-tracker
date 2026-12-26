@@ -406,7 +406,6 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
 
   Widget _buildFilePickerStep(BuildContext context, ColorScheme scheme) {
     final isCompact = AdaptiveLayout.isCompact(context);
-    final useFilesCopy = AdaptiveLayout.isMobilePlatform || isCompact;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -462,10 +461,8 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                                     .withValues(alpha: 0.35),
                               ),
                             ),
-                            child: Icon(
-                              useFilesCopy
-                                  ? Icons.folder_open_rounded
-                                  : Icons.file_upload_outlined,
+                            child: const Icon(
+                              Icons.file_upload_outlined,
                               size: 36,
                               color: AppTheme.stravaOrange,
                             ),
@@ -474,9 +471,7 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                           Text(
                             _isDragging
                                 ? 'Drop activities.csv here'
-                                : useFilesCopy
-                                    ? 'Import from Apple Files'
-                                    : 'Drop your Strava activities.csv here',
+                                : 'Drop your Strava activities.csv here',
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
@@ -485,9 +480,7 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            useFilesCopy
-                                ? 'Select activities.csv from iCloud Drive, Downloads, or On My iPhone.'
-                                : 'Or browse for a .csv file exported from Strava.',
+                            'Or browse for a .csv file exported from Strava.',
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
@@ -502,11 +495,7 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                             ),
                             onPressed: _pickFile,
                             icon: const Icon(Icons.folder_open_outlined),
-                            label: Text(
-                              useFilesCopy
-                                  ? 'Browse Files for activities.csv'
-                                  : 'Select activities.csv',
-                            ),
+                            label: const Text('Select activities.csv'),
                           ),
                         ],
                       ),
@@ -532,14 +521,10 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  useFilesCopy
-                      ? '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
-                          '2. Download the archive zip to Apple Files and tap it once to unzip.\n'
-                          '3. Tap "Browse Files" above and pick "activities.csv". Cycling rides are filtered automatically and duplicates are skipped.'
-                      : '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
-                          '2. Click "Get Started" → "Request Your Archive" and unzip the downloaded email link.\n'
-                          '3. Drop the "activities.csv" file above. Cycling activities are automatically filtered, duplicate Distance columns are resolved, and previously imported rides are skipped.',
+                const Text(
+                  '1. Sign in on strava.com → Settings → My Account → "Download or Delete Your Account".\n'
+                  '2. Click "Get Started" → "Request Your Archive" and unzip the downloaded email link.\n'
+                  '3. Drop the "activities.csv" file above. Cycling activities are automatically filtered, duplicate Distance columns are resolved, and previously imported rides are skipped.',
                 ),
               ],
             ),

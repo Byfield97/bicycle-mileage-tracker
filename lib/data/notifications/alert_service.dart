@@ -44,7 +44,7 @@ class NativeNotificationTransport implements NotificationTransport {
   static const MethodChannel _channel =
       MethodChannel('com.bicycletracker/notifications');
 
-  bool get _isApplePlatform => Platform.isMacOS || Platform.isIOS;
+  bool get _isApplePlatform => Platform.isMacOS;
 
   @override
   Future<bool> requestPermission() async {
@@ -80,9 +80,9 @@ class NativeNotificationTransport implements NotificationTransport {
 
   /// Synthesizes and plays the exact BikeBar bicycle bell for [styleKey]
   /// (`classic`, `road`, `mtb`, `longTailCargo`, `tarranT1Pro`,
-  /// `univegaGranTurismo`) natively via NSSound (macOS) or AVAudioPlayer (iOS).
+  /// `univegaGranTurismo`) natively via NSSound on macOS.
   static Future<void> playBellSound(String styleKey) async {
-    if (!(Platform.isMacOS || Platform.isIOS)) return;
+    if (!Platform.isMacOS) return;
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     try {
       await _channel.invokeMethod<void>('playBellSound', {'style': styleKey});
