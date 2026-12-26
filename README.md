@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest">
-    <strong>⬇ Download Latest macOS Release (v1.2.1)</strong>
+    <strong>⬇ Download Latest macOS Release (v1.2.2)</strong>
   </a>
 </p>
 
@@ -39,6 +39,7 @@
 
 - **Native macOS Look & Feel + Adaptive iOS Layout:** Real macOS sidebar vibrancy (`NSVisualEffectView`), unified transparent title bar & toolbar, native macOS menu bar (**Settings… `⌘,`**, **File**, **View**, **Window** with `⌘1`–`⌘5`, `⌘N`, `⌘L`, `⇧⌘S`, `⌘I`, `⌘R`), System Settings-style grouped lists, automatic **Light & Dark Mode**, and an adaptive iOS frosted-glass layout for compact screens.
 - **Custom App & Per-Bike Accent Colors:** Follow your macOS System Settings accent color or pick a custom app accent in **Settings → Appearance**. Assign each bicycle its own custom paint/accent color (12 presets or full HSL + `#RRGGBB` hex picker) to personalize its BikeBar diagram, Quiver card, badges, and per-bike mileage chart—synced automatically across devices.
+- **Dynamic Bicycle App Icon:** Ships with an Apple-native bicycle app icon across macOS & iOS, plus live macOS Dock icon customization under **Settings → Appearance → App Icon**. Star any bicycle as your **Favorite Bike** to match the Dock icon's bicycle silhouette & cargo companion, and set the background to follow your **App Accent**, your **Favorite Bike's color**, or default **Apple Blue**.
 - **Automated Strava & Ride with GPS (RWGPS) Import:** Pull new cycling activities directly from the **Strava API v3** (local `localhost` OAuth loopback + automatic token refresh) or **Ride with GPS API v1** (API Key + Auth Token or one-time credential exchange—password never stored) with zero intermediary servers. Supports scheduled background polling, optional default bike routing, and seamless deduplication against existing CSV imports.
 - **Native Maintenance Alerts & App Icon Badge:** Built-in Apple `UNUserNotificationCenter` notifications fire once per service cycle whenever a ride pushes a component past its configurable **Due Soon** threshold (`75%`, `80%`, `85%`, or `90%`) or **Overdue** (`100%+`), paired with a live macOS Dock / iOS app icon alert badge.
 - **BikeBar Icons, Cargo Companions & Interactive Workshop Diagrams:** All 6 vector bicycle styles ported 1:1 from [Mac-Bike-Bar](https://github.com/Byfield97/Mac-Bike-Bar) (**Classic**, **Road Bike**, **MTB**, **Long-Tail Cargo**, **Tarran T1 Pro**, and **Univega Gran Turismo**) plus 7 **Cargo & Companions** (**None**, **Dog**, **Cat**, **Dog & Cat**, **Kid**, **Groceries**, **Cargo Boxes**). Click live color-coded wear pins directly on each bike's interactive workshop diagram to inspect or service components.
@@ -53,9 +54,9 @@
 
 ---
 
-## Installing the macOS App (v1.2.1)
+## Installing the macOS App (v1.2.2)
 
-1. Download **`Bicycle-Mileage-Tracker-v1.2.1-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
+1. Download **`Bicycle-Mileage-Tracker-v1.2.2-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases).
 2. Unzip and drag **`Bicycle Mileage Tracker.app`** into your `/Applications` folder.
 3. Since this build is not notarized with a paid Apple Developer certificate, on first launch right-click **`Bicycle Mileage Tracker.app` → Open** (or allow it in **System Settings → Privacy & Security**).
 
