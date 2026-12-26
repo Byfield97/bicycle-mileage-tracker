@@ -86,7 +86,7 @@ class OAuthLoopbackSession {
         ..write(_buildHtml(
           title: 'Connected to $providerName',
           body:
-              'Authorization complete! You can close this tab and return to Bicycle Mileage Tracker.',
+              'Authorization complete! You can close this tab and return to VeloTracker.',
           isError: false,
         ));
       await request.response.close();

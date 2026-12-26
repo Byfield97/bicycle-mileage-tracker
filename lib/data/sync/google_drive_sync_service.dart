@@ -134,7 +134,7 @@ class GoogleDriveSyncService implements CloudSyncBackend {
       },
       customPostAuthPage:
           '<html><body style="font-family:-apple-system,sans-serif;text-align:center;padding:48px;">'
-          '<h2>Signed in to Bicycle Mileage Tracker</h2>'
+          '<h2>Signed in to VeloTracker</h2>'
           '<p>You can close this tab and return to the app.</p>'
           '</body></html>',
     );

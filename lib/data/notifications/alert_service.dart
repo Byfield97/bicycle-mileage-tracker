@@ -113,7 +113,7 @@ class AlertService {
       const MaintenanceNotificationMessage(
         id: 'bicycle_mileage_test_alert',
         title: 'Maintenance Alerts Active',
-        subtitle: 'Bicycle Mileage Tracker',
+        subtitle: 'VeloTracker',
         body:
             'You will be notified whenever a ride pushes a component past its service threshold.',
       ),

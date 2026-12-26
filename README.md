@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="assets/images/app_logo.png" width="112" height="112" alt="Bicycle Mileage Tracker Logo" />
+  <img src="assets/images/app_logo.png" width="112" height="112" alt="VeloTracker Logo" />
 </p>
 
-<h1 align="center">Bicycle Mileage Tracker</h1>
+<h1 align="center">VeloTracker</h1>
 
 <p align="center">
-  A native <strong>macOS</strong> &amp; <strong>iOS</strong> workshop application built with Flutter and local SQLite to track bicycle mileage, component wear, service logs, annual &amp; lifetime stats, BikeBar vector diagrams, dynamic macOS Dock icon customization, automated <strong>Strava</strong> &amp; <strong>Ride with GPS</strong> syncing, native maintenance alerts, iCloud sync, and Google Drive backups.
+  A native <strong>macOS</strong> &amp; <strong>iOS</strong> bicycle mileage &amp; workshop maintenance application built with Flutter and local SQLite to track bicycle mileage, component wear, service logs, annual &amp; lifetime stats, BikeBar vector diagrams, dynamic macOS Dock icon customization, automated <strong>Strava</strong> &amp; <strong>Ride with GPS</strong> syncing, native maintenance alerts, iCloud sync, and Google Drive backups.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest">
-    <strong>⬇ Download Latest macOS Release (v1.2.2)</strong>
+  <a href="https://github.com/Byfield97/velotracker/releases/latest">
+    <strong>⬇ Download Latest macOS Release (v1.2.3)</strong>
   </a>
 </p>
 
@@ -55,11 +55,11 @@
 
 ---
 
-## Installing the macOS App (v1.2.2)
+## Installing the macOS App (v1.2.3)
 
-1. Download **`Bicycle-Mileage-Tracker-v1.2.2-macOS.zip`** from the [Releases page](https://github.com/Byfield97/bicycle-mileage-tracker/releases/latest).
-2. Unzip the archive and drag **`Bicycle Mileage Tracker.app`** into your `/Applications` folder.
-3. Because this release is not notarized with a paid Apple Developer certificate, on first launch **right-click `Bicycle Mileage Tracker.app` → Open** (or click **Open Anyway** in **System Settings → Privacy & Security**).
+1. Download **`VeloTracker-v1.2.3-macOS.zip`** from the [Releases page](https://github.com/Byfield97/velotracker/releases/latest).
+2. Unzip the archive and drag **`VeloTracker.app`** into your `/Applications` folder.
+3. Because this release is not notarized with a paid Apple Developer certificate, on first launch **right-click `VeloTracker.app` → Open** (or click **Open Anyway** in **System Settings → Privacy & Security**).
 
 ---
 
@@ -119,15 +119,15 @@
 Requires **Flutter 3.50+**, **CocoaPods**, and **Xcode** on macOS.
 
 ```bash
-git clone https://github.com/Byfield97/bicycle-mileage-tracker.git
-cd bicycle-mileage-tracker
+git clone https://github.com/Byfield97/velotracker.git
+cd velotracker
 flutter pub get
 dart run build_runner build
 
 # Run in debug mode
 flutter run -d macos
 
-# Or build standalone Release .app into dist/Bicycle Mileage Tracker.app
+# Or build standalone Release .app into dist/VeloTracker.app
 ./build_macos_app.sh
 ```
 

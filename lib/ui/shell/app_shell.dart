@@ -315,7 +315,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       return PlatformMenuBar(
         menus: [
           PlatformMenu(
-            label: 'Bicycle Mileage Tracker',
+            label: 'VeloTracker',
             menus: [
               const PlatformProvidedMenuItem(
                 type: PlatformProvidedMenuItemType.about,
@@ -616,7 +616,7 @@ class _SourceListSidebar extends StatelessWidget {
                 : Padding(
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
                     child: Text(
-                      'Bike Mileage',
+                      'VeloTracker',
                       style: Theme.of(context)
                           .textTheme
                           .titleLarge

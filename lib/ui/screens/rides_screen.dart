@@ -71,7 +71,7 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
     ];
     final csvText = '${lines.join('\n')}\n';
     final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final fileName = 'bicycle_rides_$stamp.csv';
+    final fileName = 'velotracker_rides_$stamp.csv';
 
     try {
       if (Platform.isIOS || Platform.isAndroid) {

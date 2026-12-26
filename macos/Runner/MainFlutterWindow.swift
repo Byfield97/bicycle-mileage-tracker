@@ -19,7 +19,7 @@ class MainFlutterWindow: NSWindow {
 
     // Unified, transparent title bar + toolbar (Big Sur+ style) so Flutter
     // draws the sidebar and toolbar directly under the traffic lights.
-    self.title = "Bicycle Mileage Tracker"
+    self.title = "VeloTracker"
     self.titleVisibility = .hidden
     self.titlebarAppearsTransparent = true
     self.styleMask.insert(.fullSizeContentView)
@@ -458,7 +458,7 @@ final class MacNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
         return
       }
       let id = (args["id"] as? String) ?? UUID().uuidString
-      let title = (args["title"] as? String) ?? "Bicycle Mileage Tracker"
+      let title = (args["title"] as? String) ?? "VeloTracker"
       let subtitle = (args["subtitle"] as? String) ?? ""
       let body = (args["body"] as? String) ?? ""
 

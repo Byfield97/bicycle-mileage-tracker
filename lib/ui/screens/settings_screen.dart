@@ -447,7 +447,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _busy = true);
     try {
       final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final fileName = 'bicycle_mileage_backup_$stamp.json';
+      final fileName = 'velotracker_backup_$stamp.json';
       final json = await JsonBackupService.exportToJson(
         ref.read(repositoryProvider),
       );
@@ -460,7 +460,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await outFile.writeAsString(json);
         _showSnack(
           Platform.isIOS
-              ? 'Saved to Files → On My iPhone → Bicycle Mileage Tracker/$fileName'
+              ? 'Saved to Files → On My iPhone → VeloTracker/$fileName'
               : 'Backup saved to ${outFile.path}',
         );
         return;
@@ -2195,7 +2195,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Bicycle Mileage Tracker',
+                                  'VeloTracker',
                                   style: Theme.of(context)
                                       .textTheme
                                       .titleMedium

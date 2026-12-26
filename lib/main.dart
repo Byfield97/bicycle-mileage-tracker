@@ -23,7 +23,7 @@ class BicycleMileageTrackerApp extends ConsumerWidget {
     final accent = ref.watch(effectiveAppAccentColorProvider);
     final platform = defaultTargetPlatform;
     return MaterialApp(
-      title: 'Bicycle Mileage Tracker',
+      title: 'VeloTracker',
       debugShowCheckedModeBanner: false,
       // Transparent root so native macOS sidebar vibrancy can show through.
       color: Colors.transparent,

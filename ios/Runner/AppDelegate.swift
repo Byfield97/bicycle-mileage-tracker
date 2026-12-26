@@ -209,7 +209,7 @@ final class IOSNotificationsBridge: NSObject, UNUserNotificationCenterDelegate {
     case "showNotification":
       let id = (args["id"] as? String) ?? UUID().uuidString
       let content = UNMutableNotificationContent()
-      content.title = (args["title"] as? String) ?? "Bicycle Mileage Tracker"
+      content.title = (args["title"] as? String) ?? "VeloTracker"
       if let subtitle = args["subtitle"] as? String, !subtitle.isEmpty {
         content.subtitle = subtitle
       }
