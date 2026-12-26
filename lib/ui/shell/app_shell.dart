@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
+import '../platform/window_chrome.dart';
 import '../screens/bicycles_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/rides_screen.dart';
@@ -183,32 +184,48 @@ class _AppShellState extends ConsumerState<AppShell> {
     final unit = ref.watch(distanceUnitProvider);
     final alertCount = fleet?.totalAlertsCount ?? 0;
 
+    void goTo(int i) => ref.read(navIndexProvider.notifier).setIndex(i);
+
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () async {
           final id = await showBikeEditorDialog(context, ref);
           if (id != null) {
             ref.read(selectedBikeIdProvider.notifier).select(id);
-            ref.read(navIndexProvider.notifier).setIndex(1);
+            goTo(1);
           }
         },
-        const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () {
-          ref.read(navIndexProvider.notifier).setIndex(3);
-        },
+        const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
+            goTo(3),
+        const SingleActivator(LogicalKeyboardKey.comma, meta: true): () =>
+            goTo(4),
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
+            goTo(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
+            goTo(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
+            goTo(2),
+        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
+            goTo(3),
       },
       child: Focus(
         autofocus: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 840;
-            final isExtended = constraints.maxWidth >= 1080;
+            final apple = AppleColors.of(context);
 
             if (isWide) {
               return Scaffold(
+                // Transparent on macOS so the native sidebar vibrancy shows
+                // through behind the sidebar column.
+                backgroundColor: AppTheme.hasNativeVibrancy
+                    ? Colors.transparent
+                    : apple.sidebarFallback,
                 body: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _WorkshopSidebar(
-                      extended: isExtended,
+                    _SourceListSidebar(
                       selectedIndex: navIndex,
                       alertCount: alertCount,
                       overdueCount: fleet?.overdueCount ?? 0,
@@ -216,13 +233,23 @@ class _AppShellState extends ConsumerState<AppShell> {
                           ? '—'
                           : unit.format(fleet.totalDistanceMeters),
                       activeBikeCount: fleet?.activeBikeCount ?? 0,
-                      onSelect: (i) =>
-                          ref.read(navIndexProvider.notifier).setIndex(i),
+                      onSelect: goTo,
                     ),
                     Expanded(
-                      child: IndexedStack(
-                        index: navIndex,
-                        children: _screens,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: apple.contentBackground,
+                          border: Border(
+                            left: BorderSide(
+                              color: apple.separator,
+                              width: 0.6,
+                            ),
+                          ),
+                        ),
+                        child: IndexedStack(
+                          index: navIndex,
+                          children: _screens,
+                        ),
                       ),
                     ),
                   ],
@@ -230,9 +257,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               );
             }
 
-            // Compact / Mobile layout (iOS Liquid Glass floating dock + detached `+` orb)
+            // Compact / iPhone layout (Liquid Glass floating tab bar + `+` orb)
             return Scaffold(
               extendBody: true,
+              backgroundColor: apple.groupedBackground,
               body: SafeArea(
                 bottom: false,
                 child: IndexedStack(
@@ -244,8 +272,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 selectedNavIndex: navIndex,
                 alertCount: alertCount,
                 overdueCount: fleet?.overdueCount ?? 0,
-                onSelectNavIndex: (i) =>
-                    ref.read(navIndexProvider.notifier).setIndex(i),
+                onSelectNavIndex: goTo,
               ),
             );
           },
@@ -255,9 +282,20 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-class _WorkshopSidebar extends StatelessWidget {
-  const _WorkshopSidebar({
-    required this.extended,
+class _SidebarItem {
+  const _SidebarItem(this.index, this.label, this.icon, this.selectedIcon);
+
+  final int index;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+/// macOS source-list sidebar (Finder / Mail / Music style): translucent
+/// vibrancy background, small section headers, 28pt rows with accent-tinted
+/// icons and a rounded selection highlight.
+class _SourceListSidebar extends StatelessWidget {
+  const _SourceListSidebar({
     required this.selectedIndex,
     required this.alertCount,
     required this.overdueCount,
@@ -266,7 +304,6 @@ class _WorkshopSidebar extends StatelessWidget {
     required this.onSelect,
   });
 
-  final bool extended;
   final int selectedIndex;
   final int alertCount;
   final int overdueCount;
@@ -274,310 +311,246 @@ class _WorkshopSidebar extends StatelessWidget {
   final int activeBikeCount;
   final ValueChanged<int> onSelect;
 
-  static const _items = [
-    (
-      label: 'Dashboard',
-      icon: Icons.speed_outlined,
-      activeIcon: Icons.speed_rounded,
+  static const _garage = [
+    _SidebarItem(
+      0,
+      'Dashboard',
+      Icons.speed_outlined,
+      Icons.speed_rounded,
     ),
-    (
-      label: 'Bicycles',
-      icon: Icons.pedal_bike_outlined,
-      activeIcon: Icons.pedal_bike_rounded,
+    _SidebarItem(
+      1,
+      'Bicycles',
+      Icons.pedal_bike_outlined,
+      Icons.pedal_bike_rounded,
     ),
-    (
-      label: 'Rides',
-      icon: Icons.route_outlined,
-      activeIcon: Icons.route_rounded,
+    _SidebarItem(
+      2,
+      'Rides',
+      Icons.route_outlined,
+      Icons.route_rounded,
     ),
-    (
-      label: 'Import CSV',
-      icon: Icons.file_upload_outlined,
-      activeIcon: Icons.file_upload_rounded,
+  ];
+
+  static const _data = [
+    _SidebarItem(
+      3,
+      'Import CSV',
+      Icons.file_download_outlined,
+      Icons.file_download_rounded,
     ),
-    (
-      label: 'Settings',
-      icon: Icons.tune_outlined,
-      activeIcon: Icons.tune_rounded,
+    _SidebarItem(
+      4,
+      'Settings',
+      Icons.settings_outlined,
+      Icons.settings_rounded,
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: extended ? 232 : 78,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF0B191E),
-            Color(0xFF0A1217),
-          ],
-        ),
-        border: Border(
-          right: BorderSide(
-            color: const Color(0xFF2DD4BF).withValues(alpha: 0.14),
-          ),
-        ),
-      ),
+    final apple = AppleColors.of(context);
+    final mac = AppTheme.hasNativeVibrancy;
+
+    Widget buildItem(_SidebarItem item) {
+      final badge = item.index == 0 && alertCount > 0
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: overdueCount > 0
+                    ? AppTheme.overdueColor
+                    : AppTheme.dueSoonColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$alertCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          : null;
+      return _SidebarRow(
+        label: item.label,
+        icon: item.index == selectedIndex ? item.selectedIcon : item.icon,
+        selected: item.index == selectedIndex,
+        trailing: badge,
+        onTap: () => onSelect(item.index),
+      );
+    }
+
+    return SizedBox(
+      width: 220,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top racing stripe
-          Container(
-            height: 3,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppTheme.stravaOrange,
-                  Color(0xFF14B8A6),
-                ],
-              ),
-            ),
+          // Title-bar band under the traffic lights (draggable on macOS).
+          SizedBox(
+            height: mac ? kMacToolbarHeight : 64,
+            child: mac
+                ? const WindowDragArea()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                    child: Text(
+                      'Bike Mileage',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
           ),
-          // Brand Lockup
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              extended ? 16 : 12,
-              18,
-              extended ? 16 : 12,
-              18,
-            ),
-            child: Row(
-              mainAxisAlignment: extended
-                  ? MainAxisAlignment.start
-                  : MainAxisAlignment.center,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(11),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.stravaOrange.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(11),
-                    child: Image.asset(
-                      'assets/images/app_logo.png',
-                      width: 38,
-                      height: 38,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.pedal_bike_rounded,
-                        size: 30,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-                if (extended) ...[
-                  const SizedBox(width: 11),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Bike Mileage',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15.5,
-                            letterSpacing: -0.2,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        SizedBox(height: 1),
-                        Text(
-                          'WORKSHOP & TELEMETRY',
-                          style: TextStyle(
-                            color: Color(0xFF5EEAD4),
-                            fontSize: 9.0,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const _SidebarSectionHeader('Garage'),
+                ..._garage.map(buildItem),
+                const SizedBox(height: 14),
+                const _SidebarSectionHeader('Library'),
+                ..._data.map(buildItem),
               ],
             ),
           ),
+          // Lifetime odometer footer
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Divider(
-              height: 1,
-              color: Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Navigation Items
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 4),
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                final isSelected = index == selectedIndex;
-                final showBadge = index == 0 && alertCount > 0;
-
-                return Tooltip(
-                  message: extended ? '' : item.label,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => onSelect(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: extended ? 12 : 0,
-                          vertical: 11,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color(0xFF14B8A6).withValues(alpha: 0.16)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF2DD4BF)
-                                    .withValues(alpha: 0.35)
-                                : Colors.transparent,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: extended
-                              ? MainAxisAlignment.start
-                              : MainAxisAlignment.center,
-                          children: [
-                            if (extended)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 160),
-                                width: 3.5,
-                                height: isSelected ? 18 : 0,
-                                margin: const EdgeInsets.only(right: 10),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.stravaOrange,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            Badge(
-                              isLabelVisible: showBadge,
-                              backgroundColor: overdueCount > 0
-                                  ? AppTheme.overdueColor
-                                  : AppTheme.dueSoonColor,
-                              label: Text('$alertCount'),
-                              child: Icon(
-                                isSelected ? item.activeIcon : item.icon,
-                                size: 20,
-                                color: isSelected
-                                    ? const Color(0xFF5EEAD4)
-                                    : const Color(0xFF94A3B8),
-                              ),
-                            ),
-                            if (extended) ...[
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Text(
-                                  item.label,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : const Color(0xFFCBD5E1),
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    fontSize: 13.5,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ],
+            padding: const EdgeInsets.fromLTRB(20, 10, 16, 16),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.pedal_bike_rounded,
+                  size: 18,
+                  color: apple.secondaryLabel,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        lifetimeDistanceLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: apple.label,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Live Fleet Odometer Cockpit Footer
-          if (extended)
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Container(
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.045),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.18),
+                      Text(
+                        'Lifetime • $activeBikeCount ${activeBikeCount == 1 ? 'bike' : 'bikes'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: apple.secondaryLabel,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: AppTheme.stravaOrange,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Expanded(
-                          child: Text(
-                            'LIFETIME ODOMETER',
-                            style: TextStyle(
-                              color: Color(0xFF94A3B8),
-                              fontSize: 9.5,
-                              letterSpacing: 0.9,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      lifetimeDistanceLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$activeBikeCount active ${activeBikeCount == 1 ? 'bicycle' : 'bicycles'} in garage',
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SidebarSectionHeader extends StatelessWidget {
+  const _SidebarSectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final apple = AppleColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: apple.tertiaryLabel.withValues(alpha: 0.9),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarRow extends StatefulWidget {
+  const _SidebarRow({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  State<_SidebarRow> createState() => _SidebarRowState();
+}
+
+class _SidebarRowState extends State<_SidebarRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final apple = AppleColors.of(context);
+    final bg = widget.selected
+        ? apple.sidebarSelection
+        : _hovered
+            ? apple.sidebarSelection.withValues(alpha: 0.45)
+            : Colors.transparent;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Icon(widget.icon, size: 17, color: apple.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: apple.label,
+                      fontWeight:
+                          widget.selected ? FontWeight.w500 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                ?widget.trailing,
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

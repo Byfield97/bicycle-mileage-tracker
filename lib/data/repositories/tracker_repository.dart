@@ -153,6 +153,7 @@ class TrackerRepository {
     String? photoFileName,
     String? iconStyle,
     String? iconCompanion,
+    String? accentColorHex,
   }) {
     final normalizedGear =
         (stravaGearName != null && stravaGearName.trim().isNotEmpty)
@@ -184,6 +185,7 @@ class TrackerRepository {
             photoFileName: Value(photoFileName),
             iconStyle: Value(iconStyle),
             iconCompanion: Value(iconCompanion),
+            accentColorHex: Value(accentColorHex),
             createdAt: Value(now),
             updatedAt: Value(now),
           ),

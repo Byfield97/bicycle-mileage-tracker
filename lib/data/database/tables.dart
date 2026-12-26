@@ -18,6 +18,7 @@ class Bikes extends Table {
   TextColumn get photoFileName => text().nullable()();
   TextColumn get iconStyle => text().nullable()();
   TextColumn get iconCompanion => text().nullable()();
+  TextColumn get accentColorHex => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();

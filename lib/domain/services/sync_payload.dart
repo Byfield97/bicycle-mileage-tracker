@@ -22,6 +22,7 @@ class SyncBikeRecord {
     required this.photoFileName,
     this.iconStyle,
     this.iconCompanion,
+    this.accentColorHex,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -41,6 +42,7 @@ class SyncBikeRecord {
   final String? photoFileName;
   final String? iconStyle;
   final String? iconCompanion;
+  final String? accentColorHex;
   final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -60,6 +62,7 @@ class SyncBikeRecord {
         'photoFileName': photoFileName,
         'iconStyle': iconStyle,
         'iconCompanion': iconCompanion,
+        'accentColorHex': accentColorHex,
         'isArchived': isArchived,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -81,6 +84,7 @@ class SyncBikeRecord {
         photoFileName: m['photoFileName'] as String?,
         iconStyle: m['iconStyle'] as String?,
         iconCompanion: m['iconCompanion'] as String?,
+        accentColorHex: m['accentColorHex'] as String?,
         isArchived: (m['isArchived'] as bool?) ?? false,
         createdAt: DateTime.parse(m['createdAt'] as String).toUtc(),
         updatedAt: DateTime.parse(m['updatedAt'] as String).toUtc(),
@@ -374,6 +378,7 @@ class SyncMergeService {
           photoFileName: b.photoFileName,
           iconStyle: b.iconStyle,
           iconCompanion: b.iconCompanion,
+          accentColorHex: b.accentColorHex,
           isArchived: b.isArchived,
           createdAt: b.createdAt.toUtc(),
           updatedAt: b.updatedAt.toUtc(),
@@ -584,6 +589,7 @@ class SyncMergeService {
           photoFileName: Value(b.photoFileName),
           iconStyle: Value(b.iconStyle),
           iconCompanion: Value(b.iconCompanion),
+          accentColorHex: Value(b.accentColorHex),
           isArchived: Value(b.isArchived),
           createdAt: Value(b.createdAt.toLocal()),
           updatedAt: Value(b.updatedAt.toUtc()),

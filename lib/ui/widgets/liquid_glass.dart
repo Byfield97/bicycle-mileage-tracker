@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../adaptive/adaptive_layout.dart';
+import '../theme/app_theme.dart';
 
 /// True Apple iOS 26/27-inspired Liquid Glass surface:
 /// - Live background refraction via [BackdropFilter]
@@ -35,11 +36,11 @@ class LiquidGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseTint = tintColor ??
-        (isDark ? const Color(0xFF102028) : const Color(0xFFFFFFFF));
-    final fillAlpha = tintOpacity ?? (isDark ? 0.56 : 0.68);
-    final topSheenAlpha = isDark ? 0.14 : 0.55;
-    final bottomSheenAlpha = isDark ? 0.03 : 0.12;
-    final effectiveRim = rimOpacity ?? (isDark ? 0.28 : 0.65);
+        (isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF));
+    final fillAlpha = tintOpacity ?? (isDark ? 0.68 : 0.74);
+    final topSheenAlpha = isDark ? 0.10 : 0.45;
+    final bottomSheenAlpha = isDark ? 0.02 : 0.10;
+    final effectiveRim = rimOpacity ?? (isDark ? 0.18 : 0.60);
 
     final glassBody = ClipRRect(
       borderRadius: borderRadius,
@@ -272,31 +273,31 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     final selectedIndex = segments
         .indexWhere((s) => s.value == selected)
         .clamp(0, segments.length - 1);
 
     final trackColor = isDark
-        ? const Color(0xFF0E1B22)
-        : const Color(0xFFE6EFEF);
+        ? const Color(0xFF2C2C2E)
+        : const Color(0xFFE5E5EA);
 
     return LiquidGlassSurface(
-      borderRadius: BorderRadius.circular(999),
-      blurSigma: 18,
+      borderRadius: BorderRadius.circular(10),
+      blurSigma: 14,
       tintColor: trackColor,
-      tintOpacity: isDark ? 0.62 : 0.72,
-      padding: const EdgeInsets.all(3.5),
+      tintOpacity: isDark ? 0.72 : 0.78,
+      padding: const EdgeInsets.all(2.5),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final itemWidth = constraints.maxWidth / segments.length;
           return SizedBox(
-            height: 36,
+            height: 32,
             child: Stack(
               children: [
-                // Animated sliding refractive glass thumb
+                // Animated sliding native Apple segmented thumb
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 220),
+                  duration: const Duration(milliseconds: 210),
                   curve: Curves.easeOutCubic,
                   left: itemWidth * selectedIndex,
                   top: 0,
@@ -304,32 +305,15 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
                   width: itemWidth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? [
-                                const Color(0xFF1E4C4E).withValues(alpha: 0.92),
-                                const Color(0xFF133338).withValues(alpha: 0.88),
-                              ]
-                            : [
-                                Colors.white.withValues(alpha: 0.96),
-                                const Color(0xFFF0F9F8).withValues(alpha: 0.92),
-                              ],
-                      ),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF5EEAD4).withValues(alpha: 0.38)
-                            : scheme.primary.withValues(alpha: 0.25),
-                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      color: isDark ? const Color(0xFF636366) : Colors.white,
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(
-                            alpha: isDark ? 0.28 : 0.08,
+                            alpha: isDark ? 0.28 : 0.10,
                           ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                          blurRadius: 6,
+                          offset: const Offset(0, 1.5),
                         ),
                       ],
                     ),
@@ -339,15 +323,13 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
                   children: segments.map((seg) {
                     final isSelected = seg.value == selected;
                     final fg = !seg.enabled
-                        ? scheme.onSurfaceVariant.withValues(alpha: 0.35)
+                        ? apple.tertiaryLabel
                         : isSelected
-                            ? (isDark
-                                ? const Color(0xFFCCFBF1)
-                                : scheme.primary)
-                            : scheme.onSurfaceVariant;
+                            ? apple.label
+                            : apple.secondaryLabel;
                     return Expanded(
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(8),
                         onTap: seg.enabled
                             ? () {
                                 if (!isSelected) {
@@ -364,7 +346,7 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 if (seg.icon != null) ...[
-                                  Icon(seg.icon, size: 14, color: fg),
+                                  Icon(seg.icon, size: 13.5, color: fg),
                                   const SizedBox(width: 4),
                                 ],
                                 Flexible(
@@ -375,8 +357,8 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: isSelected
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
                                       color: fg,
                                     ),
                                   ),
@@ -424,13 +406,12 @@ class LiquidGlassAppBarBackground extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: (isDark ? const Color(0xFF0A141A) : Colors.white)
-                .withValues(alpha: isDark ? 0.72 : 0.78),
+            color: (isDark ? const Color(0xFF1C1C1E) : Colors.white)
+                .withValues(alpha: isDark ? 0.78 : 0.84),
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.black.withValues(alpha: 0.08),
+                color: AppleColors.of(context).separator,
+                width: 0.6,
               ),
             ),
           ),

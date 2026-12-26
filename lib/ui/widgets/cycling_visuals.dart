@@ -355,12 +355,14 @@ class AnnualMileageBreakdownCard extends StatefulWidget {
     required this.breakdown,
     required this.unit,
     this.onYearSelected,
+    this.accentColor,
   });
 
   final String title;
   final LifetimeMileageBreakdown breakdown;
   final DistanceUnit unit;
   final ValueChanged<int>? onYearSelected;
+  final Color? accentColor;
 
   @override
   State<AnnualMileageBreakdownCard> createState() =>
@@ -391,35 +393,29 @@ class _AnnualMileageBreakdownCardState
     }
 
     final isCompact = AdaptiveLayout.isCompact(context);
+    final apple = AppleColors.of(context);
+    final chartAccent = widget.accentColor ?? apple.accent;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top cycling telemetry accent header
+          // Clean native section header
           Container(
             padding: EdgeInsets.fromLTRB(
-              isCompact ? 16 : 20,
-              isCompact ? 14 : 16,
-              isCompact ? 16 : 20,
-              isCompact ? 14 : 16,
+              isCompact ? 16 : 18,
+              isCompact ? 13 : 14,
+              isCompact ? 16 : 18,
+              isCompact ? 13 : 14,
             ),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              gradient: LinearGradient(
-                colors: [
-                  scheme.primary.withValues(alpha: 0.10),
-                  AppTheme.stravaOrange.withValues(alpha: 0.05),
-                ],
+                bottom: BorderSide(color: apple.separator, width: 0.6),
               ),
             ),
             child: Wrap(
               spacing: 16,
-              runSpacing: 12,
+              runSpacing: 10,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -429,22 +425,21 @@ class _AnnualMileageBreakdownCardState
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.bar_chart_rounded,
-                          size: 18,
-                          color: AppTheme.stravaOrange,
+                          size: 16,
+                          color: chartAccent,
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            widget.title.toUpperCase(),
+                            widget.title,
                             style: Theme.of(context)
                                 .textTheme
-                                .labelMedium
+                                .titleSmall
                                 ?.copyWith(
-                                  letterSpacing: 1.0,
-                                  fontWeight: FontWeight.w800,
-                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                  color: apple.secondaryLabel,
                                 ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -452,13 +447,16 @@ class _AnnualMileageBreakdownCardState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       'Overall Lifetime: ${unit.format(breakdown.lifetimeTotalMeters)}',
                       style: (isCompact
                               ? Theme.of(context).textTheme.titleMedium
-                              : Theme.of(context).textTheme.titleLarge)
-                          ?.copyWith(fontWeight: FontWeight.w800)
+                              : Theme.of(context).textTheme.headlineSmall)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: apple.label,
+                          )
                           .merge(kTabularFigures),
                     ),
                   ],
@@ -547,11 +545,11 @@ class _AnnualMileageBreakdownCardState
                                           .labelSmall
                                           ?.copyWith(
                                             fontWeight: isSelected
-                                                ? FontWeight.w800
-                                                : FontWeight.w600,
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
                                             color: isSelected
-                                                ? AppTheme.stravaOrange
-                                                : scheme.onSurfaceVariant,
+                                                ? chartAccent
+                                                : apple.secondaryLabel,
                                           )
                                           .merge(kTabularFigures),
                                       maxLines: 1,
@@ -573,42 +571,13 @@ class _AnnualMileageBreakdownCardState
                                             decoration: BoxDecoration(
                                               borderRadius:
                                                   const BorderRadius.vertical(
-                                                top: Radius.circular(8),
-                                                bottom: Radius.circular(3),
+                                                top: Radius.circular(6),
+                                                bottom: Radius.circular(2),
                                               ),
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                colors: isSelected || isPeak
-                                                    ? [
-                                                        AppTheme.stravaOrange,
-                                                        const Color(0xFFEA580C)
-                                                            .withValues(
-                                                          alpha: 0.80,
-                                                        ),
-                                                      ]
-                                                    : [
-                                                        const Color(0xFF14B8A6),
-                                                        scheme.primary
-                                                            .withValues(
-                                                          alpha: 0.75,
-                                                        ),
-                                                      ],
-                                              ),
-                                              boxShadow: isSelected
-                                                  ? [
-                                                      BoxShadow(
-                                                        color: AppTheme
-                                                            .stravaOrange
-                                                            .withValues(
-                                                          alpha: 0.35,
-                                                        ),
-                                                        blurRadius: 10,
-                                                        offset:
-                                                            const Offset(0, 3),
-                                                      ),
-                                                    ]
-                                                  : null,
+                                              color: isSelected || isPeak
+                                                  ? chartAccent
+                                                  : chartAccent
+                                                      .withValues(alpha: 0.32),
                                             ),
                                           ),
                                         ),
@@ -622,9 +591,10 @@ class _AnnualMileageBreakdownCardState
                                       ),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? scheme.primaryContainer
+                                            ? chartAccent
+                                                .withValues(alpha: 0.14)
                                             : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         '${stat.year}',
@@ -633,11 +603,11 @@ class _AnnualMileageBreakdownCardState
                                             .labelMedium
                                             ?.copyWith(
                                               fontWeight: isSelected
-                                                  ? FontWeight.w800
-                                                  : FontWeight.w600,
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
                                               color: isSelected
-                                                  ? scheme.onPrimaryContainer
-                                                  : scheme.onSurfaceVariant,
+                                                  ? chartAccent
+                                                  : apple.secondaryLabel,
                                             )
                                             .merge(kTabularFigures),
                                       ),
@@ -658,9 +628,8 @@ class _AnnualMileageBreakdownCardState
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest
-                              .withValues(alpha: 0.42),
-                          borderRadius: BorderRadius.circular(10),
+                          color: apple.controlFill,
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Wrap(
                           spacing: 18,
@@ -672,7 +641,7 @@ class _AnnualMileageBreakdownCardState
                               style: Theme.of(context)
                                   .textTheme
                                   .labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.w800),
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             Text(
                               unit.format(activeStat.distanceMeters),
@@ -680,8 +649,8 @@ class _AnnualMileageBreakdownCardState
                                   .textTheme
                                   .labelLarge
                                   ?.copyWith(
-                                    color: AppTheme.stravaOrange,
-                                    fontWeight: FontWeight.w800,
+                                    color: chartAccent,
+                                    fontWeight: FontWeight.w700,
                                   )
                                   .merge(kTabularFigures),
                             ),
@@ -742,17 +711,17 @@ class _AnnualMileageBreakdownCardState
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.stravaOrange
-                                          .withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(6),
+                                      color:
+                                          chartAccent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(5),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'PEAK',
                                       style: TextStyle(
                                         fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.stravaOrange,
-                                        letterSpacing: 0.6,
+                                        fontWeight: FontWeight.w700,
+                                        color: chartAccent,
+                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -808,8 +777,8 @@ class _AnnualMileageBreakdownCardState
                                 backgroundColor: scheme.surfaceContainerHighest,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   isPeak
-                                      ? AppTheme.stravaOrange
-                                      : scheme.primary,
+                                      ? chartAccent
+                                      : chartAccent.withValues(alpha: 0.45),
                                 ),
                               ),
                             ),
@@ -938,34 +907,47 @@ class TopographicBackdropPainter extends CustomPainter {
 
 /// Styled bike-type badge with cycling-specific iconography.
 class BikeTypeBadge extends StatelessWidget {
-  const BikeTypeBadge({super.key, required this.bikeType});
+  const BikeTypeBadge({
+    super.key,
+    required this.bikeType,
+    this.accentColor,
+  });
 
   final String bikeType;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     final isElectric = bikeType.toLowerCase().contains('e-');
-    final accent = isElectric ? AppTheme.stravaOrange : scheme.primary;
+    final highlight = accentColor ?? (isElectric ? AppTheme.dueSoonColor : null);
+    final iconColor = highlight ?? apple.secondaryLabel;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.28)),
+        color: highlight != null
+            ? highlight.withValues(alpha: 0.12)
+            : apple.controlFill,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: highlight != null
+              ? highlight.withValues(alpha: 0.30)
+              : apple.groupBorder,
+          width: 0.7,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(iconForBikeType(bikeType), size: 13.5, color: accent),
-          const SizedBox(width: 5),
+          Icon(iconForBikeType(bikeType), size: 12.5, color: iconColor),
+          const SizedBox(width: 4),
           Text(
             bikeType,
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: highlight ?? apple.label,
             ),
           ),
         ],
@@ -974,48 +956,51 @@ class BikeTypeBadge extends StatelessWidget {
   }
 }
 
-/// Cyclocomputer-style odometer readout pill.
+/// Clean Apple-native odometer readout pill.
 class OdometerBadge extends StatelessWidget {
   const OdometerBadge({
     super.key,
     required this.value,
     this.label,
+    this.accentColor,
     this.compact = false,
   });
 
   final String value;
   final String? label;
+  final Color? accentColor;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? const Color(0xFF0A141A)
-        : const Color(0xFF0F766E).withValues(alpha: 0.08);
-    final border = isDark
-        ? const Color(0xFF2DD4BF).withValues(alpha: 0.25)
-        : const Color(0xFF0F766E).withValues(alpha: 0.22);
-
+    final apple = AppleColors.of(context);
+    final effectiveAccent = accentColor ?? apple.accent;
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 14,
-        vertical: compact ? 6 : 8,
+        horizontal: compact ? 9 : 12,
+        vertical: compact ? 5 : 7,
       ),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: border),
+        color: accentColor != null
+            ? accentColor!.withValues(alpha: 0.08)
+            : apple.controlFill,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: accentColor != null
+              ? accentColor!.withValues(alpha: 0.28)
+              : apple.groupBorder,
+          width: 0.8,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             Icons.speed_rounded,
-            size: compact ? 15 : 18,
-            color: AppTheme.stravaOrange,
+            size: compact ? 14 : 16,
+            color: effectiveAccent,
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 6),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1023,12 +1008,11 @@ class OdometerBadge extends StatelessWidget {
               children: [
                 if (label != null)
                   Text(
-                    label!.toUpperCase(),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontSize: 9.5,
-                          letterSpacing: 0.8,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    label!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: apple.secondaryLabel,
                         ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1038,7 +1022,10 @@ class OdometerBadge extends StatelessWidget {
                   style: (compact
                           ? Theme.of(context).textTheme.titleSmall
                           : Theme.of(context).textTheme.titleMedium)
-                      ?.copyWith(fontWeight: FontWeight.w800)
+                      ?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: apple.label,
+                      )
                       .merge(kTabularFigures),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1185,8 +1172,8 @@ class _ChainringGaugePainter extends CustomPainter {
   }
 }
 
-/// Panoramic cycling-themed hero banner for the Dashboard featuring a custom
-/// elevation-climb profile & chainring watermark, fleet odometer, and actions.
+/// Clean Apple-native fleet summary header with subtle chainring & elevation
+/// watermark that adapts seamlessly to macOS and iOS Light & Dark appearances.
 class CyclingHeroBanner extends StatelessWidget {
   const CyclingHeroBanner({
     super.key,
@@ -1209,110 +1196,95 @@ class CyclingHeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final apple = AppleColors.of(context);
+    final mac = AppTheme.isMacStyle(Theme.of(context).platform);
+    final radius = BorderRadius.circular(mac ? 10 : 14);
+
     return ClipRRect(
-      borderRadius: BorderRadius.circular(compact ? 18 : 20),
+      borderRadius: radius,
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0D4F4B),
-              Color(0xFF092A2E),
-              Color(0xFF0D1B24),
-            ],
-          ),
+        decoration: BoxDecoration(
+          color: apple.groupFill,
+          borderRadius: radius,
+          border: mac
+              ? Border.all(color: apple.groupBorder, width: 0.8)
+              : null,
         ),
         child: Stack(
           children: [
             Positioned.fill(
               child: CustomPaint(
-                painter: _CyclingHeroBackdropPainter(),
+                painter: _CyclingHeroBackdropPainter(
+                  ringColor: apple.label.withValues(alpha: 0.035),
+                  accentColor: apple.accent,
+                ),
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(compact ? 18 : 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 16 : 20,
+                vertical: compact ? 16 : 18,
+              ),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 14,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppTheme.stravaOrange.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppTheme.stravaOrange
-                                    .withValues(alpha: 0.55),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.pedal_bike_rounded,
-                                  size: 13,
-                                  color: Color(0xFFFF8A5B),
-                                ),
-                                SizedBox(width: 5),
-                                Text(
-                                  'LIFETIME FLEET ODOMETER',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    letterSpacing: 1.0,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFFFB293),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          Icon(
+                            Icons.pedal_bike_rounded,
+                            size: 13,
+                            color: apple.accent,
                           ),
-                          SizedBox(height: compact ? 8 : 10),
+                          const SizedBox(width: 6),
                           Text(
-                            totalDistanceLabel,
-                            style: (compact
-                                    ? Theme.of(context).textTheme.headlineLarge
-                                    : Theme.of(context).textTheme.displaySmall)
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.6,
-                                )
-                                .merge(kTabularFigures),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$activeBikesCount active '
-                            '${activeBikesCount == 1 ? 'bicycle' : 'bicycles'}  •  '
-                            '$totalRidesCount rides  •  ↑ $totalElevationLabel climbed',
+                            'Lifetime Fleet Odometer',
                             style: TextStyle(
-                              color: const Color(0xFFB5D2D0),
-                              fontSize: compact ? 12.5 : 13.5,
-                              fontWeight: FontWeight.w500,
-                            ).merge(kTabularFigures),
+                              fontSize: compact ? 12 : 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: apple.secondaryLabel,
+                            ),
                           ),
                         ],
                       ),
-                      if (actions.isNotEmpty)
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: actions,
-                        ),
+                      const SizedBox(height: 5),
+                      Text(
+                        totalDistanceLabel,
+                        style: (compact
+                                ? Theme.of(context).textTheme.headlineLarge
+                                : Theme.of(context).textTheme.displayMedium)
+                            ?.copyWith(
+                              color: apple.label,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                            )
+                            .merge(kTabularFigures),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$activeBikesCount active '
+                        '${activeBikesCount == 1 ? 'bicycle' : 'bicycles'}  •  '
+                        '$totalRidesCount rides  •  ↑ $totalElevationLabel climbed',
+                        style: TextStyle(
+                          color: apple.secondaryLabel,
+                          fontSize: compact ? 13 : 12,
+                          fontWeight: FontWeight.w400,
+                        ).merge(kTabularFigures),
+                      ),
                     ],
                   ),
+                  if (actions.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: actions,
+                    ),
                 ],
               ),
             ),
@@ -1324,32 +1296,44 @@ class CyclingHeroBanner extends StatelessWidget {
 }
 
 class _CyclingHeroBackdropPainter extends CustomPainter {
+  const _CyclingHeroBackdropPainter({
+    required this.ringColor,
+    required this.accentColor,
+  });
+
+  final Color ringColor;
+  final Color accentColor;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final ringCenter = Offset(size.width - 70, size.height * 0.52);
-    final ringRadius = size.height * 0.72;
+    final ringCenter = Offset(size.width - 56, size.height * 0.54);
+    final ringRadius = size.height * 0.68;
     final ringPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.045)
+      ..color = ringColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 10;
+      ..strokeWidth = 7;
     canvas.drawCircle(ringCenter, ringRadius, ringPaint);
-    canvas.drawCircle(ringCenter, ringRadius * 0.62, ringPaint..strokeWidth = 3);
+    canvas.drawCircle(
+      ringCenter,
+      ringRadius * 0.62,
+      ringPaint..strokeWidth = 2.5,
+    );
 
-    const teeth = 28;
+    const teeth = 24;
     final toothPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.055)
-      ..strokeWidth = 4
+      ..color = ringColor
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < teeth; i++) {
       final a = (2 * math.pi * i) / teeth;
       canvas.drawLine(
         Offset(
-          ringCenter.dx + (ringRadius + 4) * math.cos(a),
-          ringCenter.dy + (ringRadius + 4) * math.sin(a),
+          ringCenter.dx + (ringRadius + 3) * math.cos(a),
+          ringCenter.dy + (ringRadius + 3) * math.sin(a),
         ),
         Offset(
-          ringCenter.dx + (ringRadius + 13) * math.cos(a),
-          ringCenter.dy + (ringRadius + 13) * math.sin(a),
+          ringCenter.dx + (ringRadius + 10) * math.cos(a),
+          ringCenter.dy + (ringRadius + 10) * math.sin(a),
         ),
         toothPaint,
       );
@@ -1357,30 +1341,30 @@ class _CyclingHeroBackdropPainter extends CustomPainter {
 
     final climbPath = Path()
       ..moveTo(0, size.height)
-      ..lineTo(0, size.height * 0.84)
+      ..lineTo(0, size.height * 0.88)
       ..cubicTo(
-        size.width * 0.14,
-        size.height * 0.72,
-        size.width * 0.22,
-        size.height * 0.90,
-        size.width * 0.36,
-        size.height * 0.68,
-      )
-      ..cubicTo(
-        size.width * 0.48,
-        size.height * 0.48,
-        size.width * 0.60,
+        size.width * 0.16,
         size.height * 0.78,
-        size.width * 0.76,
-        size.height * 0.54,
+        size.width * 0.28,
+        size.height * 0.92,
+        size.width * 0.42,
+        size.height * 0.74,
       )
       ..cubicTo(
-        size.width * 0.86,
-        size.height * 0.40,
-        size.width * 0.94,
+        size.width * 0.56,
+        size.height * 0.56,
+        size.width * 0.68,
+        size.height * 0.82,
+        size.width * 0.84,
         size.height * 0.64,
+      )
+      ..cubicTo(
+        size.width * 0.92,
+        size.height * 0.56,
+        size.width * 0.96,
+        size.height * 0.72,
         size.width,
-        size.height * 0.52,
+        size.height * 0.62,
       )
       ..lineTo(size.width, size.height)
       ..close();
@@ -1390,51 +1374,53 @@ class _CyclingHeroBackdropPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF2DD4BF).withValues(alpha: 0.12),
-          const Color(0xFF0F766E).withValues(alpha: 0.02),
+          accentColor.withValues(alpha: 0.06),
+          accentColor.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawPath(climbPath, fillPaint);
 
     final ridgeLine = Path()
-      ..moveTo(0, size.height * 0.84)
+      ..moveTo(0, size.height * 0.88)
       ..cubicTo(
-        size.width * 0.14,
-        size.height * 0.72,
-        size.width * 0.22,
-        size.height * 0.90,
-        size.width * 0.36,
-        size.height * 0.68,
-      )
-      ..cubicTo(
-        size.width * 0.48,
-        size.height * 0.48,
-        size.width * 0.60,
+        size.width * 0.16,
         size.height * 0.78,
-        size.width * 0.76,
-        size.height * 0.54,
+        size.width * 0.28,
+        size.height * 0.92,
+        size.width * 0.42,
+        size.height * 0.74,
       )
       ..cubicTo(
-        size.width * 0.86,
-        size.height * 0.40,
-        size.width * 0.94,
+        size.width * 0.56,
+        size.height * 0.56,
+        size.width * 0.68,
+        size.height * 0.82,
+        size.width * 0.84,
         size.height * 0.64,
+      )
+      ..cubicTo(
+        size.width * 0.92,
+        size.height * 0.56,
+        size.width * 0.96,
+        size.height * 0.72,
         size.width,
-        size.height * 0.52,
+        size.height * 0.62,
       );
 
     final ridgePaint = Paint()
-      ..color = AppTheme.stravaOrange.withValues(alpha: 0.40)
+      ..color = accentColor.withValues(alpha: 0.22)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+      ..strokeWidth = 1.4;
     canvas.drawPath(ridgeLine, ridgePaint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CyclingHeroBackdropPainter oldDelegate) =>
+      oldDelegate.ringColor != ringColor ||
+      oldDelegate.accentColor != accentColor;
 }
 
-/// Cyclocomputer-style telemetry strip for the Rides Log screen.
+/// Telemetry summary bar for the Rides Log screen.
 class RideTelemetryStrip extends StatelessWidget {
   const RideTelemetryStrip({
     super.key,
@@ -1451,31 +1437,31 @@ class RideTelemetryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     final isCompact = AdaptiveLayout.isCompact(context);
     final metrics = [
       _TelemetryMetric(
         icon: Icons.directions_bike_rounded,
-        color: scheme.primary,
-        label: 'RIDES',
+        color: apple.accent,
+        label: 'Rides',
         value: '$rideCount',
       ),
       _TelemetryMetric(
         icon: Icons.route_rounded,
-        color: AppTheme.stravaOrange,
-        label: 'DISTANCE',
+        color: apple.accent,
+        label: 'Distance',
         value: totalDistanceLabel,
       ),
       _TelemetryMetric(
         icon: Icons.show_chart_rounded,
-        color: scheme.primary,
-        label: 'AVG RIDE',
+        color: apple.secondaryLabel,
+        label: 'Avg Ride',
         value: avgDistanceLabel,
       ),
       _TelemetryMetric(
         icon: Icons.terrain_rounded,
         color: AppTheme.healthyColor,
-        label: 'CLIMBING',
+        label: 'Climbing',
         value: '↑ $totalElevationLabel',
       ),
     ];
@@ -1483,8 +1469,8 @@ class RideTelemetryStrip extends StatelessWidget {
     return Card(
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? 14 : 18,
-          vertical: isCompact ? 12 : 14,
+          horizontal: isCompact ? 14 : 16,
+          vertical: isCompact ? 12 : 11,
         ),
         child: isCompact
             ? Column(
@@ -1508,7 +1494,7 @@ class RideTelemetryStrip extends StatelessWidget {
               )
             : Wrap(
                 spacing: 24,
-                runSpacing: 12,
+                runSpacing: 10,
                 children: metrics,
               ),
       ),
@@ -1531,18 +1517,19 @@ class _TelemetryMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final apple = AppleColors.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.all(7),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(7),
           ),
-          child: Icon(icon, size: 16, color: color),
+          child: Icon(icon, size: 15, color: color),
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: 8),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1550,11 +1537,10 @@ class _TelemetryMetric extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10,
-                      letterSpacing: 0.8,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: apple.secondaryLabel,
                     ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1564,7 +1550,7 @@ class _TelemetryMetric extends StatelessWidget {
                 style: Theme.of(context)
                     .textTheme
                     .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w800)
+                    ?.copyWith(fontWeight: FontWeight.w700, color: apple.label)
                     .merge(kTabularFigures),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -9,7 +9,9 @@ import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../adaptive/pull_to_refresh_sync.dart';
+import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
+import '../widgets/accent_color_picker.dart';
 import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
@@ -115,219 +117,178 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           unit: unit,
         );
 
-        return RefreshIndicator(
-          onRefresh: () => triggerCloudPullToRefresh(context, ref),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: isCompact
-                ? const EdgeInsets.fromLTRB(16, 14, 16, 112)
-                : const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Garage Overview',
-                            style: (isCompact
-                                    ? Theme.of(context).textTheme.headlineSmall
-                                    : Theme.of(context).textTheme.headlineMedium)
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        if (isCompact)
-                          LiquidGlassIconButton(
-                            tooltip: 'Sync cloud',
-                            size: 38,
-                            iconSize: 19,
+        return AppPage(
+          title: 'Garage Overview',
+          grouped: true,
+          actions: [
+            if (hasRideImporter)
+              ToolbarButton(
+                icon: Icons.sync_rounded,
+                label: 'Sync Rides',
+                tooltip: 'Sync connected Strava / Ride with GPS rides',
+                busy: _syncingRides,
+                onPressed: _syncConnectedRides,
+              ),
+            ToolbarButton(
+              icon: Icons.file_upload_outlined,
+              label: 'Import CSV',
+              tooltip: 'Import Strava CSV (⌘I)',
+              onPressed: () =>
+                  ref.read(navIndexProvider.notifier).setIndex(3),
+            ),
+            ToolbarButton(
+              icon: Icons.directions_bike_outlined,
+              label: 'Log Ride',
+              tooltip: 'Log a manual ride',
+              onPressed: bikes.isEmpty
+                  ? null
+                  : () => showRideEditorDialog(context, ref),
+            ),
+            ToolbarButton(
+              icon: Icons.add_rounded,
+              label: 'Add Bicycle',
+              tooltip: 'Add a new bicycle (⌘N)',
+              color: AppleColors.of(context).accent,
+              onPressed: () async {
+                final newId = await showBikeEditorDialog(context, ref);
+                if (newId != null) {
+                  ref.read(selectedBikeIdProvider.notifier).select(newId);
+                }
+              },
+            ),
+          ],
+          child: RefreshIndicator(
+            onRefresh: () => triggerCloudPullToRefresh(context, ref),
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: isCompact
+                  ? const EdgeInsets.fromLTRB(16, 8, 16, 112)
+                  : const EdgeInsets.all(20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isCompact)
+                        LargeTitleHeader(
+                          title: 'Garage Overview',
+                          trailing: LiquidGlassIconButton(
+                            tooltip: 'Sync cloud & rides',
+                            size: 36,
+                            iconSize: 18,
                             icon: Icons.cloud_sync_outlined,
                             onTap: () =>
                                 triggerCloudPullToRefresh(context, ref),
                           ),
-                      ],
-                    ),
-                    SizedBox(height: isCompact ? 10 : 14),
-                    CyclingHeroBanner(
-                      compact: isCompact,
-                      totalDistanceLabel: unit.format(fleet.totalDistanceMeters),
-                      totalElevationLabel:
-                          unit.formatElevation(breakdown.totalElevationMeters),
-                      activeBikesCount: fleet.activeBikeCount,
-                      totalRidesCount: fleet.totalRideCount,
-                      alertCount: fleet.totalAlertsCount,
-                      actions: isCompact
-                          ? const []
-                          : [
-                              if (hasRideImporter)
-                                FilledButton.tonalIcon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF14B8A6)
-                                        .withValues(alpha: 0.25),
-                                    foregroundColor: Colors.white,
+                        ),
+                      CyclingHeroBanner(
+                        compact: isCompact,
+                        totalDistanceLabel:
+                            unit.format(fleet.totalDistanceMeters),
+                        totalElevationLabel:
+                            unit.formatElevation(breakdown.totalElevationMeters),
+                        activeBikesCount: fleet.activeBikeCount,
+                        totalRidesCount: fleet.totalRideCount,
+                        alertCount: fleet.totalAlertsCount,
+                        actions: const [],
+                      ),
+                      SizedBox(height: isCompact ? 14 : 16),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final cols = constraints.maxWidth >= 900 ? 4 : 2;
+                          final spacing = isCompact ? 10.0 : 12.0;
+                          final cardWidth =
+                              (constraints.maxWidth - spacing * (cols - 1)) /
+                                  cols;
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: [
+                              SizedBox(
+                                width: cardWidth,
+                                child: KpiStatCard(
+                                  label: '$currentYear Season',
+                                  value: unit.format(
+                                    thisYearStat?.distanceMeters ?? 0.0,
                                   ),
-                                  onPressed:
-                                      _syncingRides ? null : _syncConnectedRides,
-                                  icon: _syncingRides
-                                      ? const SizedBox(
-                                          width: 15,
-                                          height: 15,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Icon(Icons.sync, size: 18),
-                                  label: const Text('Sync Rides'),
+                                  icon: Icons.calendar_today_rounded,
+                                  subtitle: thisYearStat == null
+                                      ? 'No rides yet in $currentYear'
+                                      : '${thisYearStat.rideCount} rides this year',
+                                  onTap: () => ref
+                                      .read(navIndexProvider.notifier)
+                                      .setIndex(2),
                                 ),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  side: BorderSide(
-                                    color: Colors.white.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                                onPressed: () => ref
-                                    .read(navIndexProvider.notifier)
-                                    .setIndex(3),
-                                icon: const Icon(
-                                  Icons.file_upload_outlined,
-                                  size: 18,
-                                  color: AppTheme.stravaOrange,
-                                ),
-                                label: const Text('Import Strava CSV'),
                               ),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  side: BorderSide(
-                                    color: Colors.white.withValues(alpha: 0.35),
-                                  ),
+                              SizedBox(
+                                width: cardWidth,
+                                child: KpiStatCard(
+                                  label: 'Lifetime Mileage',
+                                  value:
+                                      unit.format(fleet.totalDistanceMeters),
+                                  icon: Icons.route_rounded,
+                                  subtitle:
+                                      '${fleet.totalRideCount} rides • ${breakdown.yearlyStats.length} ${breakdown.yearlyStats.length == 1 ? 'yr' : 'yrs'}',
+                                  onTap: () => ref
+                                      .read(navIndexProvider.notifier)
+                                      .setIndex(2),
                                 ),
-                                onPressed: bikes.isEmpty
-                                    ? null
-                                    : () => showRideEditorDialog(context, ref),
-                                icon:
-                                    const Icon(Icons.directions_bike, size: 18),
-                                label: const Text('Log Ride'),
                               ),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.stravaOrange,
-                                  foregroundColor: Colors.white,
+                              SizedBox(
+                                width: cardWidth,
+                                child: KpiStatCard(
+                                  label: 'Tracked Parts',
+                                  value: '${fleet.activeComponentCount}',
+                                  icon: Icons.link_rounded,
+                                  subtitle:
+                                      'Across ${fleet.activeBikeCount} active ${fleet.activeBikeCount == 1 ? 'bike' : 'bikes'}',
+                                  onTap: () => ref
+                                      .read(navIndexProvider.notifier)
+                                      .setIndex(1),
                                 ),
-                                onPressed: () async {
-                                  final newId =
-                                      await showBikeEditorDialog(context, ref);
-                                  if (newId != null) {
-                                    ref
-                                        .read(selectedBikeIdProvider.notifier)
-                                        .select(newId);
-                                  }
-                                },
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Add Bicycle'),
+                              ),
+                              SizedBox(
+                                width: cardWidth,
+                                child: KpiStatCard(
+                                  label: 'Workshop Alerts',
+                                  value: '${fleet.totalAlertsCount}',
+                                  icon: Icons.build_circle_outlined,
+                                  accentColor: fleet.overdueCount > 0
+                                      ? AppTheme.overdueColor
+                                      : fleet.dueSoonCount > 0
+                                          ? AppTheme.dueSoonColor
+                                          : AppTheme.healthyColor,
+                                  subtitle: fleet.totalAlertsCount == 0
+                                      ? 'All parts dialed in'
+                                      : '${fleet.overdueCount} overdue • ${fleet.dueSoonCount} due soon',
+                                ),
                               ),
                             ],
-                    ),
-                    SizedBox(height: isCompact ? 14 : 20),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 900 ? 4 : 2;
-                        final spacing = isCompact ? 10.0 : 14.0;
-                        final cardWidth =
-                            (constraints.maxWidth - spacing * (cols - 1)) /
-                                cols;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: [
-                            SizedBox(
-                              width: cardWidth,
-                              child: KpiStatCard(
-                                label: '$currentYear Season',
-                                value: unit.format(
-                                  thisYearStat?.distanceMeters ?? 0.0,
-                                ),
-                                icon: Icons.calendar_today_rounded,
-                                accentColor: AppTheme.stravaOrange,
-                                subtitle: thisYearStat == null
-                                    ? 'No rides yet in $currentYear'
-                                    : '${thisYearStat.rideCount} rides this year',
-                                onTap: () => ref
-                                    .read(navIndexProvider.notifier)
-                                    .setIndex(2),
-                              ),
-                            ),
-                            SizedBox(
-                              width: cardWidth,
-                              child: KpiStatCard(
-                                label: 'Lifetime Mileage',
-                                value: unit.format(fleet.totalDistanceMeters),
-                                icon: Icons.route_rounded,
-                                subtitle:
-                                    '${fleet.totalRideCount} rides • ${breakdown.yearlyStats.length} ${breakdown.yearlyStats.length == 1 ? 'yr' : 'yrs'}',
-                                onTap: () => ref
-                                    .read(navIndexProvider.notifier)
-                                    .setIndex(2),
-                              ),
-                            ),
-                            SizedBox(
-                              width: cardWidth,
-                              child: KpiStatCard(
-                                label: 'Tracked Parts',
-                                value: '${fleet.activeComponentCount}',
-                                icon: Icons.link_rounded,
-                                subtitle:
-                                    'Across ${fleet.activeBikeCount} active ${fleet.activeBikeCount == 1 ? 'bike' : 'bikes'}',
-                                onTap: () => ref
-                                    .read(navIndexProvider.notifier)
-                                    .setIndex(1),
-                              ),
-                            ),
-                            SizedBox(
-                              width: cardWidth,
-                              child: KpiStatCard(
-                                label: 'Workshop Alerts',
-                                value: '${fleet.totalAlertsCount}',
-                                icon: Icons.build_circle_outlined,
-                                accentColor: fleet.overdueCount > 0
-                                    ? AppTheme.overdueColor
-                                    : fleet.dueSoonCount > 0
-                                        ? AppTheme.dueSoonColor
-                                        : AppTheme.healthyColor,
-                                subtitle: fleet.totalAlertsCount == 0
-                                    ? 'All parts dialed in'
-                                    : '${fleet.overdueCount} overdue • ${fleet.dueSoonCount} due soon',
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    SizedBox(height: isCompact ? 20 : 24),
-                    if (isCompact) ...[
-                      quiverSection,
-                      const SizedBox(height: 22),
-                      if (maintenanceQueueSection != null) ...[
-                        maintenanceQueueSection,
-                        const SizedBox(height: 22),
+                          );
+                        },
+                      ),
+                      SizedBox(height: isCompact ? 18 : 20),
+                      if (isCompact) ...[
+                        quiverSection,
+                        const SizedBox(height: 20),
+                        if (maintenanceQueueSection != null) ...[
+                          maintenanceQueueSection,
+                          const SizedBox(height: 20),
+                        ],
+                        annualSection,
+                      ] else ...[
+                        annualSection,
+                        const SizedBox(height: 20),
+                        if (maintenanceQueueSection != null) ...[
+                          maintenanceQueueSection,
+                          const SizedBox(height: 20),
+                        ],
+                        quiverSection,
                       ],
-                      annualSection,
-                    ] else ...[
-                      annualSection,
-                      const SizedBox(height: 28),
-                      if (maintenanceQueueSection != null) ...[
-                        maintenanceQueueSection,
-                        const SizedBox(height: 28),
-                      ],
-                      quiverSection,
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -800,7 +761,7 @@ class _SwipeableQuiverCarouselState extends State<_SwipeableQuiverCarousel> {
                   height: 6,
                   decoration: BoxDecoration(
                     color: i == activeIndex
-                        ? AppTheme.stravaOrange
+                        ? AppleColors.of(context).accent
                         : scheme.onSurfaceVariant.withValues(alpha: 0.30),
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -850,6 +811,7 @@ class _BikeSummaryCard extends ConsumerWidget {
       }
     }
     final mediaHeight = compact ? 120.0 : 136.0;
+    final bikeAccent = colorFromHex(stats.bike.accentColorHex);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -866,16 +828,24 @@ class _BikeSummaryCard extends ConsumerWidget {
                   children: [
                     BikePhotoView(
                       photoFileName: stats.bike.photoFileName,
+                      accentColor: bikeAccent,
                       width: double.infinity,
                       height: mediaHeight,
                       borderRadius: BorderRadius.zero,
                     ),
+                    if (bikeAccent != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        child: Container(height: 3, color: bikeAccent),
+                      ),
                     Positioned(
                       left: 10,
                       top: 10,
                       child: LiquidGlassPill(
-                        tintColor: const Color(0xFF0A141A),
-                        tintOpacity: 0.56,
+                        tintColor: const Color(0xFF1C1C1E),
+                        tintOpacity: 0.62,
                         blurSigma: 14,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -911,6 +881,7 @@ class _BikeSummaryCard extends ConsumerWidget {
                 style: resolveBikeBarStyle(stats.bike),
                 companion: resolveBikeBarCompanion(stats.bike),
                 bikeTypeLabel: stats.bike.bikeType,
+                accentColor: bikeAccent,
                 height: mediaHeight,
               ),
             Padding(
@@ -925,14 +896,31 @@ class _BikeSummaryCard extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              stats.bike.name,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            Row(
+                              children: [
+                                if (bikeAccent != null) ...[
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: bikeAccent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    stats.bike.name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                             if (makeModel.isNotEmpty) ...[
                               const SizedBox(height: 2),
@@ -983,6 +971,7 @@ class _BikeSummaryCard extends ConsumerWidget {
                           child: OdometerBadge(
                             label: 'Lifetime',
                             value: unit.format(stats.totalDistanceMeters),
+                            accentColor: bikeAccent,
                             compact: true,
                           ),
                         ),
@@ -1042,6 +1031,7 @@ class _BikeSummaryCard extends ConsumerWidget {
                         OdometerBadge(
                           label: 'Lifetime',
                           value: unit.format(stats.totalDistanceMeters),
+                          accentColor: bikeAccent,
                           compact: true,
                         ),
                         if (thisYearMeters != null)

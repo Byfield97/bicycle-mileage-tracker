@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/database/app_database.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
+import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cycling_visuals.dart';
 import '../widgets/liquid_glass.dart';
@@ -129,36 +130,49 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
                 setState(() => _sourceFilter = sel.first),
           );
 
-    return Padding(
-      padding: isCompact
-          ? const EdgeInsets.fromLTRB(16, 14, 16, 0)
-          : const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (isCompact)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Rides Log',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    Opacity(
+    final apple = AppleColors.of(context);
+    return AppPage(
+      title: 'Rides Log',
+      subtitle:
+          'All imported Strava, Ride with GPS, and manually logged sessions',
+      grouped: true,
+      actions: [
+        ToolbarButton(
+          icon: Icons.file_upload_outlined,
+          label: 'Import Strava CSV',
+          tooltip: 'Import Strava CSV (⌘I)',
+          onPressed: () => ref.read(navIndexProvider.notifier).setIndex(3),
+        ),
+        ToolbarButton(
+          icon: Icons.add_rounded,
+          label: 'Log Manual Ride',
+          tooltip: 'Log a manual ride',
+          color: apple.accent,
+          onPressed:
+              bikes.isEmpty ? null : () => showRideEditorDialog(context, ref),
+        ),
+      ],
+      child: Padding(
+        padding: isCompact
+            ? const EdgeInsets.fromLTRB(16, 8, 16, 0)
+            : const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isCompact)
+                  LargeTitleHeader(
+                    title: 'Rides Log',
+                    trailing: Opacity(
                       opacity: bikes.isEmpty ? 0.45 : 1.0,
                       child: LiquidGlassPill(
-                        tintColor: scheme.primary,
+                        tintColor: apple.accent,
                         tintOpacity:
                             Theme.of(context).brightness == Brightness.dark
-                                ? 0.45
-                                : 0.16,
+                                ? 0.34
+                                : 0.14,
                         onTap: bikes.isEmpty
                             ? null
                             : () => showRideEditorDialog(context, ref),
@@ -172,106 +186,47 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
                             Icon(
                               Icons.add_rounded,
                               size: 17,
-                              color:
-                                  Theme.of(context).brightness == Brightness.dark
-                                      ? const Color(0xFFCCFBF1)
-                                      : scheme.primary,
+                              color: apple.accent,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               'Log',
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                                color: Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? const Color(0xFFCCFBF1)
-                                    : scheme.primary,
+                                color: apple.accent,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
-                )
-              else
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Rides Log',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'All imported Strava, Ride with GPS, and manually logged sessions.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              ref.read(navIndexProvider.notifier).setIndex(3),
-                          icon: const Icon(
-                            Icons.file_upload_outlined,
-                            size: 18,
-                            color: AppTheme.stravaOrange,
-                          ),
-                          label: const Text('Import Strava CSV'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: bikes.isEmpty
-                              ? null
-                              : () => showRideEditorDialog(context, ref),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Log Manual Ride'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              SizedBox(height: isCompact ? 12 : 18),
-              if (isCompact) ...[
-                searchField,
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(flex: 3, child: bikeDropdown),
-                    const SizedBox(width: 8),
-                    Expanded(flex: 2, child: yearDropdown),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                sourceSegment,
-              ] else
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(width: 260, child: searchField),
-                    SizedBox(width: 240, child: bikeDropdown),
-                    SizedBox(width: 145, child: yearDropdown),
-                    sourceSegment,
-                  ],
-                ),
-              SizedBox(height: isCompact ? 12 : 18),
+                  ),
+                if (isCompact) ...[
+                  searchField,
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(flex: 3, child: bikeDropdown),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 2, child: yearDropdown),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  sourceSegment,
+                ] else
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(width: 240, child: searchField),
+                      SizedBox(width: 220, child: bikeDropdown),
+                      SizedBox(width: 130, child: yearDropdown),
+                      sourceSegment,
+                    ],
+                  ),
+                SizedBox(height: isCompact ? 12 : 14),
               Expanded(
                 child: ridesAsync.when(
                   loading: () =>
@@ -518,6 +473,7 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

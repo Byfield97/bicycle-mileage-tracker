@@ -51,15 +51,15 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (sheetCtx) {
-        final scheme = Theme.of(sheetCtx).colorScheme;
+        final apple = AppleColors.of(sheetCtx);
         final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: LiquidGlassSurface(
-            borderRadius: BorderRadius.circular(30),
-            blurSigma: 30,
-            tintColor: isDark ? const Color(0xFF0D1B22) : Colors.white,
-            tintOpacity: isDark ? 0.78 : 0.86,
+            borderRadius: BorderRadius.circular(28),
+            blurSigma: 28,
+            tintColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+            tintOpacity: isDark ? 0.86 : 0.90,
             elevated: true,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
             child: Column(
@@ -68,40 +68,29 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
               children: [
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 38,
                     height: 4.5,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: isDark ? 0.34 : 0.0),
+                      color: apple.tertiaryLabel,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: isDark
-                        ? null
-                        : DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: scheme.onSurfaceVariant
-                                  .withValues(alpha: 0.28),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.bolt_rounded,
-                      size: 18,
-                      color: AppTheme.stravaOrange,
+                      size: 16,
+                      color: apple.accent,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       'QUICK WORKSHOP ACTION',
                       style: Theme.of(sheetCtx).textTheme.labelMedium?.copyWith(
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w800,
-                            color: isDark
-                                ? const Color(0xFF5EEAD4)
-                                : scheme.primary,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w600,
+                            color: apple.secondaryLabel,
                           ),
                     ),
                   ],
@@ -112,7 +101,7 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
                     Expanded(
                       child: _QuickActionGlassTile(
                         icon: Icons.directions_bike_rounded,
-                        color: AppTheme.stravaOrange,
+                        color: apple.accent,
                         title: 'Log Ride',
                         subtitle:
                             bikes.isEmpty ? 'Add a bike first' : 'Manual distance',
@@ -147,7 +136,7 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
                     Expanded(
                       child: _QuickActionGlassTile(
                         icon: Icons.pedal_bike_rounded,
-                        color: const Color(0xFF14B8A6),
+                        color: apple.accent,
                         title: 'Add Bicycle',
                         subtitle: 'Specs & BikeBar icon',
                         enabled: true,
@@ -167,7 +156,7 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
                     Expanded(
                       child: _QuickActionGlassTile(
                         icon: Icons.file_upload_outlined,
-                        color: const Color(0xFF38BDF8),
+                        color: AppTheme.stravaOrange,
                         title: 'Import CSV',
                         subtitle: 'Strava via Files',
                         enabled: true,
@@ -190,6 +179,7 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final apple = AppleColors.of(context);
     final activeSlot = _activeTabSlot;
 
     return SafeArea(
@@ -198,15 +188,15 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
         child: Row(
           children: [
-            // Main Floating Liquid Glass Tab Capsule
+            // Main Floating Apple Frosted Tab Capsule
             Expanded(
               child: LiquidGlassSurface(
                 borderRadius: BorderRadius.circular(32),
                 blurSigma: 28,
                 tintColor: isDark
-                    ? const Color(0xFF0D1E26)
-                    : const Color(0xFFF6FAFA),
-                tintOpacity: isDark ? 0.62 : 0.76,
+                    ? const Color(0xFF1C1C1E)
+                    : const Color(0xFFFAFAFC),
+                tintOpacity: isDark ? 0.76 : 0.84,
                 elevated: true,
                 padding: const EdgeInsets.all(4.5),
                 child: SizedBox(
@@ -216,7 +206,7 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
                       final slotW = constraints.maxWidth / 4;
                       return Stack(
                         children: [
-                          // Sliding Liquid Glass active lens pill
+                          // Sliding active pill
                           AnimatedPositioned(
                             duration: const Duration(milliseconds: 240),
                             curve: Curves.easeOutCubic,
@@ -227,29 +217,9 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(28),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: isDark
-                                      ? [
-                                          const Color(0xFF2DD4BF)
-                                              .withValues(alpha: 0.24),
-                                          const Color(0xFF0F766E)
-                                              .withValues(alpha: 0.16),
-                                        ]
-                                      : [
-                                          Colors.white.withValues(alpha: 0.94),
-                                          const Color(0xFFCCFBF1)
-                                              .withValues(alpha: 0.65),
-                                        ],
-                                ),
-                                border: Border.all(
-                                  color: isDark
-                                      ? const Color(0xFF5EEAD4)
-                                          .withValues(alpha: 0.36)
-                                      : const Color(0xFF0F766E)
-                                          .withValues(alpha: 0.20),
-                                ),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.12)
+                                    : apple.accent.withValues(alpha: 0.12),
                               ),
                             ),
                           ),
@@ -317,16 +287,16 @@ class IOSWorkshopBottomBar extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 10),
-            // Detached Liquid Glass Strava-Coral '+' Orb
+            // Detached Accent '+' Orb
             Semantics(
               button: true,
               label: 'Quick Action',
               child: LiquidGlassSurface(
                 borderRadius: BorderRadius.circular(31),
                 blurSigma: 24,
-                tintColor: AppTheme.stravaOrange,
-                tintOpacity: 0.84,
-                rimOpacity: 0.55,
+                tintColor: apple.accent,
+                tintOpacity: 0.90,
+                rimOpacity: 0.45,
                 elevated: true,
                 child: InkWell(
                   customBorder: const CircleBorder(),
@@ -371,10 +341,9 @@ class _GlassTabBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = isDark ? const Color(0xFF5EEAD4) : scheme.primary;
-    final inactiveColor = scheme.onSurfaceVariant;
+    final apple = AppleColors.of(context);
+    final activeColor = apple.accent;
+    final inactiveColor = apple.secondaryLabel;
 
     return InkWell(
       borderRadius: BorderRadius.circular(26),
@@ -428,18 +397,18 @@ class _QuickActionGlassTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Opacity(
       opacity: enabled ? 1.0 : 0.42,
       child: LiquidGlassSurface(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         blurSigma: 14,
-        tintColor: isDark ? const Color(0xFF152730) : Colors.white,
-        tintOpacity: isDark ? 0.56 : 0.72,
-        rimOpacity: isDark ? 0.22 : 0.65,
+        tintColor: isDark ? const Color(0xFF2C2C2E) : Colors.white,
+        tintOpacity: isDark ? 0.72 : 0.86,
+        rimOpacity: isDark ? 0.16 : 0.55,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           onTap: enabled ? onTap : null,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -447,11 +416,10 @@ class _QuickActionGlassTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(9),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: color.withValues(alpha: 0.35)),
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(icon, size: 20, color: color),
                 ),
@@ -461,7 +429,7 @@ class _QuickActionGlassTile extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                      ?.copyWith(fontWeight: FontWeight.w600, color: apple.label),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -469,7 +437,7 @@ class _QuickActionGlassTile extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                      ?.copyWith(color: apple.secondaryLabel),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

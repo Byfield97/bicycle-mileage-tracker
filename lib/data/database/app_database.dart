@@ -12,7 +12,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -109,6 +109,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await _addColumnIfMissing('bikes', 'icon_style', 'TEXT NULL');
             await _addColumnIfMissing('bikes', 'icon_companion', 'TEXT NULL');
+          }
+
+          if (from < 5) {
+            await _addColumnIfMissing('bikes', 'accent_color_hex', 'TEXT NULL');
           }
         },
         beforeOpen: (details) async {

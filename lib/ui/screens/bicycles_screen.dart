@@ -10,7 +10,9 @@ import '../../domain/models/mileage_stats.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../adaptive/pull_to_refresh_sync.dart';
+import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
+import '../widgets/accent_color_picker.dart';
 import '../widgets/bike_bar_icons.dart';
 import '../widgets/bike_dialogs.dart';
 import '../widgets/bike_photo_widget.dart';
@@ -131,53 +133,73 @@ class _BicyclesScreenState extends ConsumerState<BicyclesScreen> {
         }
         selectedBike ??= visibleBikes.isNotEmpty ? visibleBikes.first : null;
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final isMasterDetail = constraints.maxWidth >= 900;
+        return AppPage(
+          title: 'Bicycles',
+          subtitle: selectedBike == null
+              ? null
+              : '${visibleBikes.length} ${visibleBikes.length == 1 ? 'bicycle' : 'bicycles'} • Sorted by mileage',
+          actions: [
+            ToolbarButton(
+              icon: Icons.add_rounded,
+              label: 'Add Bicycle',
+              tooltip: 'Add a new bicycle (⌘N)',
+              color: AppleColors.of(context).accent,
+              onPressed: () async {
+                final newId = await showBikeEditorDialog(context, ref);
+                if (newId != null) {
+                  ref.read(selectedBikeIdProvider.notifier).select(newId);
+                }
+              },
+            ),
+          ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isMasterDetail = constraints.maxWidth >= 900;
 
-            if (!isMasterDetail) {
-              return _BikeListPane(
-                bikes: visibleBikes,
-                selectedBikeId: selectedBike?.bike.id,
-                showArchived: _showArchived,
-                archivedCount: allBikes.where((b) => b.bike.isArchived).length,
-                showChevron: true,
-                onToggleArchived: (v) => setState(() => _showArchived = v),
-                onSelectBike: (bikeId) {
-                  AppHaptics.selection();
-                  pushBikeDetailScreen(context, ref, bikeId);
-                },
-              );
-            }
+              if (!isMasterDetail) {
+                return _BikeListPane(
+                  bikes: visibleBikes,
+                  selectedBikeId: selectedBike?.bike.id,
+                  showArchived: _showArchived,
+                  archivedCount: allBikes.where((b) => b.bike.isArchived).length,
+                  showChevron: true,
+                  onToggleArchived: (v) => setState(() => _showArchived = v),
+                  onSelectBike: (bikeId) {
+                    AppHaptics.selection();
+                    pushBikeDetailScreen(context, ref, bikeId);
+                  },
+                );
+              }
 
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 310,
-                  child: _BikeListPane(
-                    bikes: visibleBikes,
-                    selectedBikeId: selectedBike?.bike.id,
-                    showArchived: _showArchived,
-                    archivedCount:
-                        allBikes.where((b) => b.bike.isArchived).length,
-                    onToggleArchived: (v) => setState(() => _showArchived = v),
-                    onSelectBike: (bikeId) => ref
-                        .read(selectedBikeIdProvider.notifier)
-                        .select(bikeId),
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 286,
+                    child: _BikeListPane(
+                      bikes: visibleBikes,
+                      selectedBikeId: selectedBike?.bike.id,
+                      showArchived: _showArchived,
+                      archivedCount:
+                          allBikes.where((b) => b.bike.isArchived).length,
+                      onToggleArchived: (v) => setState(() => _showArchived = v),
+                      onSelectBike: (bikeId) => ref
+                          .read(selectedBikeIdProvider.notifier)
+                          .select(bikeId),
+                    ),
                   ),
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(
-                  child: selectedBike == null
-                      ? const Center(
-                          child: Text('Select a bicycle to view components.'),
-                        )
-                      : BikeDetailPane(bikeId: selectedBike.bike.id),
-                ),
-              ],
-            );
-          },
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: selectedBike == null
+                        ? const Center(
+                            child: Text('Select a bicycle to view components.'),
+                          )
+                        : BikeDetailPane(bikeId: selectedBike.bike.id),
+                  ),
+                ],
+              );
+            },
+          ),
         );
       },
     );
@@ -207,83 +229,57 @@ class _BikeListPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(distanceUnitProvider);
     final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     final isCompact = AdaptiveLayout.isCompact(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, isCompact ? 14 : 18, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Bicycles',
-                  style: (isCompact
-                          ? Theme.of(context).textTheme.headlineSmall
-                          : Theme.of(context).textTheme.titleLarge)
-                      ?.copyWith(fontWeight: FontWeight.w800),
-                  overflow: TextOverflow.ellipsis,
+        if (isCompact)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+            child: LargeTitleHeader(
+              title: 'Bicycles',
+              trailing: LiquidGlassPill(
+                tintColor: apple.accent,
+                tintOpacity: Theme.of(context).brightness == Brightness.dark
+                    ? 0.34
+                    : 0.14,
+                onTap: () async {
+                  final newId = await showBikeEditorDialog(context, ref);
+                  if (newId != null) {
+                    onSelectBike(newId);
+                  }
+                },
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 7,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add_rounded,
+                      size: 17,
+                      color: apple.accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Add',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: apple.accent,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              if (isCompact)
-                LiquidGlassPill(
-                  tintColor: scheme.primary,
-                  tintOpacity: Theme.of(context).brightness == Brightness.dark
-                      ? 0.45
-                      : 0.16,
-                  onTap: () async {
-                    final newId = await showBikeEditorDialog(context, ref);
-                    if (newId != null) {
-                      onSelectBike(newId);
-                    }
-                  },
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.add_rounded,
-                        size: 17,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFFCCFBF1)
-                            : scheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Add',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFFCCFBF1)
-                              : scheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    final newId = await showBikeEditorDialog(context, ref);
-                    if (newId != null) {
-                      onSelectBike(newId);
-                    }
-                  },
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add'),
-                ),
-            ],
+            ),
           ),
-        ),
         if (archivedCount > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
             child: Row(
               children: [
                 FilterChip(
@@ -294,30 +290,36 @@ class _BikeListPane extends ConsumerWidget {
               ],
             ),
           ),
-        const Divider(height: 1),
+        if (isCompact) const Divider(height: 1),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => triggerCloudPullToRefresh(context, ref),
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(10, 10, 10, isCompact ? 112 : 16),
+              padding: EdgeInsets.fromLTRB(
+                isCompact ? 16 : 8,
+                10,
+                isCompact ? 16 : 8,
+                isCompact ? 112 : 16,
+              ),
               itemCount: bikes.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              separatorBuilder: (_, _) => SizedBox(height: isCompact ? 8 : 3),
               itemBuilder: (context, index) {
                 final bs = bikes[index];
                 final isSelected = !showChevron && bs.bike.id == selectedBikeId;
+                final bikeAccent = colorFromHex(bs.bike.accentColorHex);
                 return Material(
                   color: isSelected
-                      ? scheme.primaryContainer.withValues(alpha: 0.6)
+                      ? apple.sidebarSelection
                       : showChevron
-                          ? Theme.of(context).cardTheme.color
+                          ? apple.groupFill
                           : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(isCompact ? 12 : 8),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(isCompact ? 12 : 8),
                     onTap: () => onSelectBike(bs.bike.id),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(isCompact ? 12 : 10),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -325,6 +327,7 @@ class _BikeListPane extends ConsumerWidget {
                             photoFileName: bs.bike.photoFileName,
                             bikeBarStyle: resolveBikeBarStyle(bs.bike),
                             bikeBarCompanion: resolveBikeBarCompanion(bs.bike),
+                            accentColor: bikeAccent,
                             width: showChevron ? 64 : 56,
                             height: showChevron ? 48 : 44,
                             borderRadius: BorderRadius.circular(10),
@@ -337,6 +340,17 @@ class _BikeListPane extends ConsumerWidget {
                               children: [
                                 Row(
                                   children: [
+                                    if (bikeAccent != null) ...[
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: bikeAccent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
                                     Expanded(
                                       child: Text(
                                         bs.bike.name,
@@ -517,6 +531,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
     }
 
     final bike = stats.bike;
+    final bikeAccent = colorFromHex(bike.accentColorHex);
     final bikeRides = allRides.where((r) => r.bikeId == bike.id).toList();
     final scheme = Theme.of(context).colorScheme;
     final isCompact = AdaptiveLayout.isCompact(context);
@@ -537,6 +552,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                     photoFileName: bike.photoFileName,
                     bikeBarStyle: resolveBikeBarStyle(bike),
                     bikeBarCompanion: resolveBikeBarCompanion(bike),
+                    accentColor: bikeAccent,
                     width: isCompact ? 92 : 118,
                     height: isCompact ? 68 : 82,
                     borderRadius: BorderRadius.circular(14),
@@ -583,7 +599,10 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
                                   : Theme.of(context).textTheme.headlineSmall)
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
-                        BikeTypeBadge(bikeType: bike.bikeType),
+                        BikeTypeBadge(
+                          bikeType: bike.bikeType,
+                          accentColor: bikeAccent,
+                        ),
                         if (bike.isArchived)
                           const Chip(
                             label: Text('Archived'),
@@ -683,6 +702,12 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.icon(
+                style: bikeAccent == null
+                    ? null
+                    : FilledButton.styleFrom(
+                        backgroundColor: bikeAccent,
+                        foregroundColor: Colors.white,
+                      ),
                 onPressed: () => showComponentEditorDialog(
                   context,
                   ref,
@@ -721,6 +746,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
               OdometerBadge(
                 label: 'Odometer',
                 value: unit.format(stats.totalDistanceMeters),
+                accentColor: bikeAccent,
                 compact: isCompact,
               ),
               if (bike.initialDistanceMeters > 0)
@@ -758,6 +784,8 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
       controller: _tabController,
       isScrollable: true,
       tabAlignment: TabAlignment.start,
+      indicatorColor: bikeAccent,
+      labelColor: bikeAccent,
       tabs: [
         Tab(text: 'Active (${stats.activeComponentCount})'),
         Tab(
@@ -783,6 +811,7 @@ class _BikeDetailPaneState extends ConsumerState<BikeDetailPane>
             title: '${bike.name} — Annual & Lifetime',
             breakdown: stats.mileageBreakdown,
             unit: unit,
+            accentColor: bikeAccent,
           ),
         ),
         _ComponentsTab(
@@ -941,6 +970,7 @@ class _ComponentsTab extends ConsumerWidget {
             InteractiveBikeDiagramCard(
               style: resolveBikeBarStyle(bike),
               companion: resolveBikeBarCompanion(bike),
+              accentColor: colorFromHex(bike.accentColorHex),
               components: const [],
               unit: unit,
               onSelectComponent: (_) {},
@@ -986,6 +1016,7 @@ class _ComponentsTab extends ConsumerWidget {
           return InteractiveBikeDiagramCard(
             style: resolveBikeBarStyle(bike),
             companion: resolveBikeBarCompanion(bike),
+            accentColor: colorFromHex(bike.accentColorHex),
             components: components,
             unit: unit,
             onSelectComponent: (selected) => showComponentDetailDialog(

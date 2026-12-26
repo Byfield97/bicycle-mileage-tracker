@@ -11,6 +11,7 @@ import '../../domain/models/distance_unit.dart';
 import '../../domain/services/strava_csv_parser.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
+import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cycling_visuals.dart';
 import '../widgets/liquid_glass.dart';
@@ -269,52 +270,50 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
     final scheme = Theme.of(context).colorScheme;
     final isCompact = AdaptiveLayout.isCompact(context);
 
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: isCompact
-          ? const EdgeInsets.fromLTRB(16, 14, 16, 112)
-          : const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Import Strava CSV',
-                        style: (isCompact
-                                ? Theme.of(context).textTheme.headlineSmall
-                                : Theme.of(context).textTheme.headlineMedium)
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Import activities.csv from your Strava account export. Duplicate rides are skipped automatically.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
+    return AppPage(
+      title: 'Import Strava CSV',
+      subtitle:
+          'Import activities.csv from your Strava account export — duplicates are skipped automatically',
+      grouped: true,
+      actions: [
+        if (_parseResult != null || _commitResult != null)
+          ToolbarButton(
+            icon: Icons.refresh_rounded,
+            label: 'Choose Another File',
+            tooltip: 'Choose another CSV file',
+            onPressed: _reset,
+          ),
+      ],
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: isCompact
+            ? const EdgeInsets.fromLTRB(16, 8, 16, 112)
+            : const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 940),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isCompact) ...[
+                  LargeTitleHeader(
+                    title: 'Import Strava CSV',
+                    trailing: (_parseResult != null || _commitResult != null)
+                        ? TextButton(
+                            onPressed: _reset,
+                            child: const Text('Reset'),
+                          )
+                        : null,
                   ),
-                  if (_parseResult != null || _commitResult != null)
-                    OutlinedButton.icon(
-                      onPressed: _reset,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Choose Another File'),
-                    ),
+                  Text(
+                    'Import activities.csv from your Strava account export. Duplicate rides are skipped automatically.',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 14),
                 ],
-              ),
-              const SizedBox(height: 20),
               if (_errorMessage != null) ...[
                 Card(
                   color: AppTheme.overdueColor.withValues(alpha: 0.1),
@@ -362,6 +361,7 @@ class _StravaImportScreenState extends ConsumerState<StravaImportScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

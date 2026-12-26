@@ -818,36 +818,55 @@ class BikeBarBlueprintCard extends StatelessWidget {
     required this.style,
     required this.companion,
     required this.bikeTypeLabel,
+    this.accentColor,
     this.height = 132,
   });
 
   final BikeBarStyle style;
   final BikeBarCompanion companion;
   final String bikeTypeLabel;
+  final Color? accentColor;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final apple = AppleColors.of(context);
+    final effectiveAccent = accentColor ?? apple.accent;
     final isElectric = bikeTypeLabel.toLowerCase().contains('e-');
+    final baseCanvas =
+        isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6);
+    final canvasBg = accentColor != null
+        ? Color.alphaBlend(
+            accentColor!.withValues(alpha: isDark ? 0.14 : 0.08),
+            baseCanvas,
+          )
+        : baseCanvas;
 
     return SizedBox(
       height: height,
       width: double.infinity,
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? const [Color(0xFF0A2226), Color(0xFF0D171F)]
-                : const [Color(0xFF0E4B48), Color(0xFF0A282E)],
+          color: canvasBg,
+          border: Border(
+            top: accentColor != null
+                ? BorderSide(color: accentColor!, width: 2.5)
+                : BorderSide.none,
+            bottom: BorderSide(color: apple.separator, width: 0.6),
           ),
         ),
         child: Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(painter: _CadGridPainter()),
+              child: CustomPaint(
+                painter: _CadGridPainter(
+                  gridColor: apple.label.withValues(alpha: 0.04),
+                  groundColor: accentColor != null
+                      ? accentColor!.withValues(alpha: 0.35)
+                      : apple.separator,
+                ),
+              ),
             ),
             Center(
               child: Padding(
@@ -855,39 +874,44 @@ class BikeBarBlueprintCard extends StatelessWidget {
                 child: BikeBarIcon(
                   style: style,
                   companion: companion,
-                  color: const Color(0xFFE6FFFA),
-                  accentColor: AppTheme.stravaOrange,
+                  color: apple.label.withValues(alpha: 0.86),
+                  accentColor: effectiveAccent,
                   width: 210,
                   height: height - 38,
                 ),
               ),
             ),
             Positioned(
-              left: 12,
+              left: 10,
               top: 10,
-              child: LiquidGlassPill(
-                tintColor: const Color(0xFF0A141A),
-                tintOpacity: 0.45,
-                blurSigma: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: apple.groupFill.withValues(alpha: 0.90),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: accentColor != null
+                        ? accentColor!.withValues(alpha: 0.40)
+                        : apple.groupBorder,
+                    width: 0.7,
+                  ),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       iconForBikeType(bikeTypeLabel),
                       size: 12,
-                      color: isElectric
-                          ? const Color(0xFFFF8A5B)
-                          : const Color(0xFF5EEAD4),
+                      color: accentColor ??
+                          (isElectric ? AppTheme.dueSoonColor : apple.accent),
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 4),
                     Text(
-                      bikeTypeLabel.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w700,
+                      bikeTypeLabel,
+                      style: TextStyle(
+                        color: apple.label,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -895,19 +919,21 @@ class BikeBarBlueprintCard extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: 12,
+              right: 10,
               top: 10,
-              child: LiquidGlassPill(
-                tintColor: Colors.white,
-                tintOpacity: 0.10,
-                blurSigma: 10,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: apple.groupFill.withValues(alpha: 0.80),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: apple.groupBorder, width: 0.7),
+                ),
                 child: Text(
                   style.displayName,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.84),
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
+                    color: apple.secondaryLabel,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -930,6 +956,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
     required this.components,
     required this.unit,
     required this.onSelectComponent,
+    this.accentColor,
   });
 
   final BikeBarStyle style;
@@ -937,6 +964,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
   final List<ComponentMileageStats> components;
   final DistanceUnit unit;
   final ValueChanged<ComponentMileageStats> onSelectComponent;
+  final Color? accentColor;
 
   /// Returns the normalized (0..1, 0..1 from top-left) anchor coordinates inside
   /// the BikeBar design box for a given component category.
@@ -1028,18 +1056,25 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCompact = AdaptiveLayout.isCompact(context);
+    final apple = AppleColors.of(context);
+    final effectiveAccent = accentColor ?? apple.accent;
+    final baseCanvas =
+        isDark ? const Color(0xFF232325) : const Color(0xFFF5F5F7);
+    final canvasBg = accentColor != null
+        ? Color.alphaBlend(
+            accentColor!.withValues(alpha: isDark ? 0.12 : 0.07),
+            baseCanvas,
+          )
+        : baseCanvas;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? const [Color(0xFF0A2126), Color(0xFF0F1821)]
-                : const [Color(0xFF0F4C49), Color(0xFF0B272E)],
-          ),
+          color: canvasBg,
+          border: accentColor != null
+              ? Border(top: BorderSide(color: accentColor!, width: 2.5))
+              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1055,20 +1090,20 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.architecture_rounded,
-                        size: 16,
-                        color: Color(0xFF5EEAD4),
+                        size: 15,
+                        color: effectiveAccent,
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           'WORKSHOP DIAGRAM • ${style.displayName.toUpperCase()}',
-                          style: const TextStyle(
-                            color: Color(0xFF99F6E4),
+                          style: TextStyle(
+                            color: apple.secondaryLabel,
                             fontSize: 10.5,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            fontWeight: FontWeight.w600,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1081,15 +1116,15 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.stravaOrange.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(10),
+                            color: effectiveAccent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '+ ${companion.displayName}',
-                            style: const TextStyle(
-                              color: Color(0xFFFFB293),
+                            style: TextStyle(
+                              color: effectiveAccent,
                               fontSize: 10,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1102,7 +1137,7 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                           ? 'Tap a pin or pill below to inspect'
                           : 'Click a pin to inspect component',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.58),
+                        color: apple.secondaryLabel,
                         fontSize: 11,
                       ),
                     ),
@@ -1132,7 +1167,14 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                   return Stack(
                     children: [
                       Positioned.fill(
-                        child: CustomPaint(painter: _CadGridPainter()),
+                        child: CustomPaint(
+                          painter: _CadGridPainter(
+                            gridColor: apple.label.withValues(alpha: 0.04),
+                            groundColor: accentColor != null
+                                ? accentColor!.withValues(alpha: 0.35)
+                                : apple.separator,
+                          ),
+                        ),
                       ),
                       Positioned(
                         left: leftOrigin,
@@ -1143,8 +1185,8 @@ class InteractiveBikeDiagramCard extends StatelessWidget {
                           painter: BikeBarPainter(
                             style: style,
                             companion: companion,
-                            color: Colors.white.withValues(alpha: 0.90),
-                            accentColor: AppTheme.stravaOrange,
+                            color: apple.label.withValues(alpha: 0.86),
+                            accentColor: effectiveAccent,
                             landingGearDeployed: style.hasLandingGear,
                           ),
                         ),
@@ -1309,10 +1351,10 @@ class _DiagramPinLegendPill extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 130),
             child: Text(
               stats.component.name,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: AppleColors.of(context).label,
                 fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1325,7 +1367,7 @@ class _DiagramPinLegendPill extends StatelessWidget {
               style: TextStyle(
                 color: color,
                 fontSize: 11,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -1337,10 +1379,18 @@ class _DiagramPinLegendPill extends StatelessWidget {
 }
 
 class _CadGridPainter extends CustomPainter {
+  const _CadGridPainter({
+    required this.gridColor,
+    required this.groundColor,
+  });
+
+  final Color gridColor;
+  final Color groundColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.05)
+      ..color = gridColor
       ..strokeWidth = 0.8;
     const step = 18.0;
     for (double x = 0; x < size.width; x += step) {
@@ -1354,11 +1404,13 @@ class _CadGridPainter extends CustomPainter {
       Offset(16, groundY),
       Offset(size.width - 16, groundY),
       Paint()
-        ..color = const Color(0xFF2DD4BF).withValues(alpha: 0.25)
-        ..strokeWidth = 1.1,
+        ..color = groundColor
+        ..strokeWidth = 1.0,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CadGridPainter oldDelegate) =>
+      oldDelegate.gridColor != gridColor ||
+      oldDelegate.groundColor != groundColor;
 }

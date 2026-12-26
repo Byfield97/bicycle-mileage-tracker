@@ -18,6 +18,7 @@ class BikePhotoView extends ConsumerWidget {
     required this.photoFileName,
     this.bikeBarStyle = BikeBarStyle.classic,
     this.bikeBarCompanion = BikeBarCompanion.none,
+    this.accentColor,
     this.width,
     this.height,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
@@ -29,6 +30,7 @@ class BikePhotoView extends ConsumerWidget {
   final String? photoFileName;
   final BikeBarStyle bikeBarStyle;
   final BikeBarCompanion bikeBarCompanion;
+  final Color? accentColor;
   final double? width;
   final double? height;
   final BorderRadius borderRadius;
@@ -39,35 +41,38 @@ class BikePhotoView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final storage = ref.watch(bikePhotoStorageProvider);
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Widget buildPlaceholder() {
       final iconW = (width ?? (placeholderIconSize * 2.2)) * 0.78;
       final iconH = (height ?? (placeholderIconSize * 1.4)) * 0.68;
 
+      final apple = AppleColors.of(context);
+      final effectiveAccent = accentColor ?? apple.accent;
       return Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? const [Color(0xFF0C2A2E), Color(0xFF101C24)]
-                : [
-                    scheme.primaryContainer.withValues(alpha: 0.75),
-                    scheme.surfaceContainerHighest.withValues(alpha: 0.9),
-                  ],
+          color: accentColor != null
+              ? Color.alphaBlend(
+                  accentColor!.withValues(alpha: isDark ? 0.14 : 0.08),
+                  isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6),
+                )
+              : (isDark ? const Color(0xFF232325) : const Color(0xFFF3F4F6)),
+          border: Border.all(
+            color: accentColor != null
+                ? accentColor!.withValues(alpha: isDark ? 0.35 : 0.28)
+                : apple.groupBorder,
+            width: accentColor != null ? 0.9 : 0.6,
           ),
         ),
         child: Center(
           child: BikeBarIcon(
             style: bikeBarStyle,
             companion: bikeBarCompanion,
-            color: isDark ? const Color(0xFFE6FFFA) : scheme.onPrimaryContainer,
-            accentColor: AppTheme.stravaOrange,
+            color: apple.label.withValues(alpha: 0.86),
+            accentColor: effectiveAccent,
             width: iconW,
             height: iconH,
           ),
@@ -129,8 +134,8 @@ class BikePhotoView extends ConsumerWidget {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: LiquidGlassPill(
-                                  tintColor: const Color(0xFF0A141A),
-                                  tintOpacity: 0.62,
+                                  tintColor: const Color(0xFF1C1C1E),
+                                  tintOpacity: 0.68,
                                   child: Text(
                                     bikeName ?? 'Bicycle Photo',
                                     style: const TextStyle(
@@ -148,7 +153,7 @@ class BikePhotoView extends ConsumerWidget {
                             LiquidGlassIconButton(
                               icon: Icons.close_rounded,
                               iconColor: Colors.white,
-                              tintColor: const Color(0xFF0A141A),
+                              tintColor: const Color(0xFF1C1C1E),
                               onTap: () => Navigator.of(ctx).pop(),
                             ),
                           ],

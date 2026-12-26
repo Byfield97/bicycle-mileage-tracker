@@ -177,6 +177,17 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _accentColorHexMeta = const VerificationMeta(
+    'accentColorHex',
+  );
+  @override
+  late final GeneratedColumn<String> accentColorHex = GeneratedColumn<String>(
+    'accent_color_hex',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -233,6 +244,7 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
     photoFileName,
     iconStyle,
     iconCompanion,
+    accentColorHex,
     isArchived,
     createdAt,
     updatedAt,
@@ -353,6 +365,15 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
         ),
       );
     }
+    if (data.containsKey('accent_color_hex')) {
+      context.handle(
+        _accentColorHexMeta,
+        accentColorHex.isAcceptableOrUnknown(
+          data['accent_color_hex']!,
+          _accentColorHexMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
         _isArchivedMeta,
@@ -440,6 +461,10 @@ class $BikesTable extends Bikes with TableInfo<$BikesTable, Bike> {
         DriftSqlType.string,
         data['${effectivePrefix}icon_companion'],
       ),
+      accentColorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}accent_color_hex'],
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -477,6 +502,7 @@ class Bike extends DataClass implements Insertable<Bike> {
   final String? photoFileName;
   final String? iconStyle;
   final String? iconCompanion;
+  final String? accentColorHex;
   final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -496,6 +522,7 @@ class Bike extends DataClass implements Insertable<Bike> {
     this.photoFileName,
     this.iconStyle,
     this.iconCompanion,
+    this.accentColorHex,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -527,6 +554,9 @@ class Bike extends DataClass implements Insertable<Bike> {
     }
     if (!nullToAbsent || iconCompanion != null) {
       map['icon_companion'] = Variable<String>(iconCompanion);
+    }
+    if (!nullToAbsent || accentColorHex != null) {
+      map['accent_color_hex'] = Variable<String>(accentColorHex);
     }
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -561,6 +591,9 @@ class Bike extends DataClass implements Insertable<Bike> {
       iconCompanion: iconCompanion == null && nullToAbsent
           ? const Value.absent()
           : Value(iconCompanion),
+      accentColorHex: accentColorHex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accentColorHex),
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -590,6 +623,7 @@ class Bike extends DataClass implements Insertable<Bike> {
       photoFileName: serializer.fromJson<String?>(json['photoFileName']),
       iconStyle: serializer.fromJson<String?>(json['iconStyle']),
       iconCompanion: serializer.fromJson<String?>(json['iconCompanion']),
+      accentColorHex: serializer.fromJson<String?>(json['accentColorHex']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -614,6 +648,7 @@ class Bike extends DataClass implements Insertable<Bike> {
       'photoFileName': serializer.toJson<String?>(photoFileName),
       'iconStyle': serializer.toJson<String?>(iconStyle),
       'iconCompanion': serializer.toJson<String?>(iconCompanion),
+      'accentColorHex': serializer.toJson<String?>(accentColorHex),
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -636,6 +671,7 @@ class Bike extends DataClass implements Insertable<Bike> {
     Value<String?> photoFileName = const Value.absent(),
     Value<String?> iconStyle = const Value.absent(),
     Value<String?> iconCompanion = const Value.absent(),
+    Value<String?> accentColorHex = const Value.absent(),
     bool? isArchived,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -661,6 +697,9 @@ class Bike extends DataClass implements Insertable<Bike> {
     iconCompanion: iconCompanion.present
         ? iconCompanion.value
         : this.iconCompanion,
+    accentColorHex: accentColorHex.present
+        ? accentColorHex.value
+        : this.accentColorHex,
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -694,6 +733,9 @@ class Bike extends DataClass implements Insertable<Bike> {
       iconCompanion: data.iconCompanion.present
           ? data.iconCompanion.value
           : this.iconCompanion,
+      accentColorHex: data.accentColorHex.present
+          ? data.accentColorHex.value
+          : this.accentColorHex,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -720,6 +762,7 @@ class Bike extends DataClass implements Insertable<Bike> {
           ..write('photoFileName: $photoFileName, ')
           ..write('iconStyle: $iconStyle, ')
           ..write('iconCompanion: $iconCompanion, ')
+          ..write('accentColorHex: $accentColorHex, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -744,6 +787,7 @@ class Bike extends DataClass implements Insertable<Bike> {
     photoFileName,
     iconStyle,
     iconCompanion,
+    accentColorHex,
     isArchived,
     createdAt,
     updatedAt,
@@ -767,6 +811,7 @@ class Bike extends DataClass implements Insertable<Bike> {
           other.photoFileName == this.photoFileName &&
           other.iconStyle == this.iconStyle &&
           other.iconCompanion == this.iconCompanion &&
+          other.accentColorHex == this.accentColorHex &&
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -788,6 +833,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
   final Value<String?> photoFileName;
   final Value<String?> iconStyle;
   final Value<String?> iconCompanion;
+  final Value<String?> accentColorHex;
   final Value<bool> isArchived;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -807,6 +853,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     this.photoFileName = const Value.absent(),
     this.iconStyle = const Value.absent(),
     this.iconCompanion = const Value.absent(),
+    this.accentColorHex = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -827,6 +874,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     this.photoFileName = const Value.absent(),
     this.iconStyle = const Value.absent(),
     this.iconCompanion = const Value.absent(),
+    this.accentColorHex = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -847,6 +895,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     Expression<String>? photoFileName,
     Expression<String>? iconStyle,
     Expression<String>? iconCompanion,
+    Expression<String>? accentColorHex,
     Expression<bool>? isArchived,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -868,6 +917,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
       if (photoFileName != null) 'photo_file_name': photoFileName,
       if (iconStyle != null) 'icon_style': iconStyle,
       if (iconCompanion != null) 'icon_companion': iconCompanion,
+      if (accentColorHex != null) 'accent_color_hex': accentColorHex,
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -890,6 +940,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     Value<String?>? photoFileName,
     Value<String?>? iconStyle,
     Value<String?>? iconCompanion,
+    Value<String?>? accentColorHex,
     Value<bool>? isArchived,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -911,6 +962,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
       photoFileName: photoFileName ?? this.photoFileName,
       iconStyle: iconStyle ?? this.iconStyle,
       iconCompanion: iconCompanion ?? this.iconCompanion,
+      accentColorHex: accentColorHex ?? this.accentColorHex,
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -967,6 +1019,9 @@ class BikesCompanion extends UpdateCompanion<Bike> {
     if (iconCompanion.present) {
       map['icon_companion'] = Variable<String>(iconCompanion.value);
     }
+    if (accentColorHex.present) {
+      map['accent_color_hex'] = Variable<String>(accentColorHex.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -997,6 +1052,7 @@ class BikesCompanion extends UpdateCompanion<Bike> {
           ..write('photoFileName: $photoFileName, ')
           ..write('iconStyle: $iconStyle, ')
           ..write('iconCompanion: $iconCompanion, ')
+          ..write('accentColorHex: $accentColorHex, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3287,6 +3343,7 @@ typedef $$BikesTableCreateCompanionBuilder = BikesCompanion Function({
   Value<String?> photoFileName,
   Value<String?> iconStyle,
   Value<String?> iconCompanion,
+  Value<String?> accentColorHex,
   Value<bool> isArchived,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -3307,6 +3364,7 @@ typedef $$BikesTableUpdateCompanionBuilder = BikesCompanion Function({
   Value<String?> photoFileName,
   Value<String?> iconStyle,
   Value<String?> iconCompanion,
+  Value<String?> accentColorHex,
   Value<bool> isArchived,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -3434,6 +3492,11 @@ class $$BikesTableFilterComposer extends Composer<_$AppDatabase, $BikesTable> {
 
   ColumnFilters<String> get iconCompanion => $composableBuilder(
     column: $table.iconCompanion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accentColorHex => $composableBuilder(
+    column: $table.accentColorHex,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3587,6 +3650,11 @@ class $$BikesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get accentColorHex => $composableBuilder(
+    column: $table.accentColorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -3666,6 +3734,11 @@ class $$BikesTableAnnotationComposer
 
   GeneratedColumn<String> get iconCompanion => $composableBuilder(
     column: $table.iconCompanion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accentColorHex => $composableBuilder(
+    column: $table.accentColorHex,
     builder: (column) => column,
   );
 
@@ -3774,6 +3847,7 @@ class $$BikesTableTableManager
                 Value<String?> photoFileName = const Value.absent(),
                 Value<String?> iconStyle = const Value.absent(),
                 Value<String?> iconCompanion = const Value.absent(),
+                Value<String?> accentColorHex = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3793,6 +3867,7 @@ class $$BikesTableTableManager
                 photoFileName: photoFileName,
                 iconStyle: iconStyle,
                 iconCompanion: iconCompanion,
+                accentColorHex: accentColorHex,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -3814,6 +3889,7 @@ class $$BikesTableTableManager
                 Value<String?> photoFileName = const Value.absent(),
                 Value<String?> iconStyle = const Value.absent(),
                 Value<String?> iconCompanion = const Value.absent(),
+                Value<String?> accentColorHex = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3833,6 +3909,7 @@ class $$BikesTableTableManager
                 photoFileName: photoFileName,
                 iconStyle: iconStyle,
                 iconCompanion: iconCompanion,
+                accentColorHex: accentColorHex,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

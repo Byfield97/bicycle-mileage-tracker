@@ -5,18 +5,148 @@ import UserNotifications
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
-    self.contentViewController = flutterViewController
+    // Transparent Flutter surface so the native sidebar vibrancy shows through
+    // wherever Flutter paints nothing (the sidebar column).
+    flutterViewController.backgroundColor = NSColor.clear
+
+    // Native sidebar material (follows the window's active state like Finder).
+    let vibrancyController = VibrancyContainerViewController()
+    self.contentViewController = vibrancyController
+    vibrancyController.addChild(flutterViewController)
+    flutterViewController.view.frame = vibrancyController.view.bounds
+    flutterViewController.view.autoresizingMask = [.width, .height]
+    vibrancyController.view.addSubview(flutterViewController.view)
+
+    // Unified, transparent title bar + toolbar (Big Sur+ style) so Flutter
+    // draws the sidebar and toolbar directly under the traffic lights.
     self.title = "Bicycle Mileage Tracker"
-    self.minSize = NSSize(width: 900, height: 620)
+    self.titleVisibility = .hidden
+    self.titlebarAppearsTransparent = true
+    self.styleMask.insert(.fullSizeContentView)
+    let toolbar = NSToolbar(identifier: "BicycleMileageTrackerToolbar")
+    toolbar.showsBaselineSeparator = false
+    toolbar.displayMode = .iconOnly
+    self.toolbar = toolbar
+    if #available(macOS 11.0, *) {
+      self.toolbarStyle = .unified
+      self.titlebarSeparatorStyle = .none
+    }
+
+    self.minSize = NSSize(width: 960, height: 640)
     self.setContentSize(NSSize(width: 1240, height: 820))
     self.center()
+    self.setFrameAutosaveName("BicycleMileageTrackerMainWindow")
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     MacICloudSyncBridge.register(with: flutterViewController.engine.binaryMessenger)
     MacNotificationsBridge.register(with: flutterViewController.engine.binaryMessenger)
+    MacWindowBridge.register(
+      with: flutterViewController.engine.binaryMessenger,
+      window: self
+    )
 
     super.awakeFromNib()
-    self.title = "Bicycle Mileage Tracker"
+  }
+}
+
+/// Root view controller whose view is an `NSVisualEffectView` using the
+/// system sidebar material.
+final class VibrancyContainerViewController: NSViewController {
+  override func loadView() {
+    let effectView = NSVisualEffectView()
+    effectView.material = .sidebar
+    effectView.blendingMode = .behindWindow
+    effectView.state = .followsWindowActiveState
+    effectView.autoresizingMask = [.width, .height]
+    self.view = effectView
+  }
+}
+
+/// Window chrome bridge: system accent color, window dragging from the
+/// Flutter-drawn toolbar, and the user's title-bar double-click preference.
+final class MacWindowBridge: NSObject {
+  private static var shared: MacWindowBridge?
+
+  private weak var window: NSWindow?
+  private let channel: FlutterMethodChannel
+
+  private init(channel: FlutterMethodChannel, window: NSWindow) {
+    self.channel = channel
+    self.window = window
+    super.init()
+  }
+
+  static func register(with messenger: FlutterBinaryMessenger, window: NSWindow) {
+    let channel = FlutterMethodChannel(
+      name: "com.bicycletracker/window",
+      binaryMessenger: messenger
+    )
+    let bridge = MacWindowBridge(channel: channel, window: window)
+    shared = bridge
+    channel.setMethodCallHandler { call, result in
+      bridge.handle(call: call, result: result)
+    }
+
+    NotificationCenter.default.addObserver(
+      bridge,
+      selector: #selector(accentDidChange),
+      name: NSColor.systemColorsDidChangeNotification,
+      object: nil
+    )
+    DistributedNotificationCenter.default().addObserver(
+      bridge,
+      selector: #selector(accentDidChange),
+      name: NSNotification.Name("AppleColorPreferencesChangedNotification"),
+      object: nil
+    )
+  }
+
+  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "getAccentColor":
+      result(Self.accentColorARGB())
+
+    case "startDrag":
+      if let window = window, let event = window.currentEvent ?? NSApp.currentEvent {
+        window.performDrag(with: event)
+      }
+      result(nil)
+
+    case "titlebarDoubleClick":
+      guard let window = window else {
+        result(nil)
+        return
+      }
+      let action = UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize"
+      switch action {
+      case "Minimize":
+        window.miniaturize(nil)
+      case "None":
+        break
+      default:
+        window.zoom(nil)
+      }
+      result(nil)
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  @objc private func accentDidChange() {
+    DispatchQueue.main.async {
+      self.channel.invokeMethod("accentColorChanged", arguments: Self.accentColorARGB())
+    }
+  }
+
+  private static func accentColorARGB() -> Int {
+    let color = NSColor.controlAccentColor.usingColorSpace(.sRGB)
+      ?? NSColor.systemBlue.usingColorSpace(.sRGB)!
+    let a = Int(round(color.alphaComponent * 255))
+    let r = Int(round(color.redComponent * 255))
+    let g = Int(round(color.greenComponent * 255))
+    let b = Int(round(color.blueComponent * 255))
+    return (a << 24) | (r << 16) | (g << 8) | b
   }
 }
 

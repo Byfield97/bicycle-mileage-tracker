@@ -32,21 +32,21 @@ class MaintenanceStatusPill extends StatelessWidget {
           };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.28), width: 0.7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
+          Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: color,
             ),
@@ -139,14 +139,15 @@ class KpiStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = accentColor ?? scheme.primary;
+    final apple = AppleColors.of(context);
+    final color = accentColor ?? apple.accent;
     final compact = AdaptiveLayout.isCompact(context);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(compact ? 13 : 16),
+          padding: EdgeInsets.all(compact ? 13 : 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -154,21 +155,21 @@ class KpiStatCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.all(compact ? 6 : 8),
+                    padding: EdgeInsets.all(compact ? 5.5 : 6),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(compact ? 8 : 10),
+                      borderRadius: BorderRadius.circular(7),
                     ),
-                    child: Icon(icon, size: compact ? 15 : 18, color: color),
+                    child: Icon(icon, size: compact ? 15 : 15, color: color),
                   ),
-                  SizedBox(width: compact ? 8 : 10),
+                  SizedBox(width: compact ? 8 : 8),
                   Expanded(
                     child: Text(
                       label,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                            fontSize: compact ? 11.5 : null,
+                            color: apple.secondaryLabel,
+                            fontWeight: FontWeight.w500,
+                            fontSize: compact ? 12 : 12,
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -176,24 +177,26 @@ class KpiStatCard extends StatelessWidget {
                   ),
                 ],
               ),
-              SizedBox(height: compact ? 9 : 12),
+              SizedBox(height: compact ? 8 : 10),
               Text(
                 value,
                 style: (compact
                         ? Theme.of(context).textTheme.titleLarge
-                        : Theme.of(context).textTheme.headlineSmall)
-                    ?.copyWith(fontWeight: FontWeight.w800)
+                        : Theme.of(context).textTheme.headlineMedium)
+                    ?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: apple.label,
+                    )
                     .merge(kTabularFigures),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   subtitle!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: compact ? 11.5 : null,
                       ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

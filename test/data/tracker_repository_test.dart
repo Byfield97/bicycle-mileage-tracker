@@ -33,6 +33,7 @@ void main() {
       bikeType: 'E-Cargo Bike',
       stravaGearName: 'Tarran T1 Pro e-Cargo Bike',
       initialDistanceMeters: DistanceUnit.miles.toMeters(250),
+      accentColorHex: '#15803D',
     );
     final savedBike = (await repo.getAllBikes()).single;
     expect(savedBike.modelYear, 2026);
@@ -40,6 +41,7 @@ void main() {
     expect(savedBike.model, 'T1 Pro');
     expect(savedBike.serialNumber, 'TRN-2026-88412');
     expect(savedBike.bikeType, 'E-Cargo Bike');
+    expect(savedBike.accentColorHex, '#15803D');
 
     final oldChainId = await repo.addComponent(
       bikeId: bikeId,
@@ -116,6 +118,7 @@ void main() {
 
     final restored = await JsonBackupService.importFromJson(repo2, jsonBackup);
     expect(restored.bikesCount, 1);
+    expect((await repo2.getAllBikes()).single.accentColorHex, '#15803D');
     expect(restored.componentsCount, 2);
     expect(restored.serviceEventsCount, 1);
     expect(restored.ridesCount, 2);

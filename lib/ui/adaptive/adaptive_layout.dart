@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/liquid_glass.dart';
 
 /// Centralized responsive breakpoints & iOS-native adaptive presentation helpers.
@@ -77,11 +78,11 @@ class AdaptiveLayout {
             constraints: BoxConstraints(maxHeight: maxH),
             child: LiquidGlassSurface(
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
+                top: Radius.circular(24),
               ),
               blurSigma: 28,
-              tintColor: isDark ? const Color(0xFF0E1B22) : Colors.white,
-              tintOpacity: isDark ? 0.82 : 0.90,
+              tintColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+              tintOpacity: isDark ? 0.90 : 0.94,
               elevated: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -135,10 +136,10 @@ class AdaptiveModalScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final apple = AppleColors.of(context);
     if (isCompact) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final accent = primaryColor ?? (isDark ? const Color(0xFF14B8A6) : scheme.primary);
+      final accent = primaryColor ?? apple.accent;
       // iOS Liquid Glass sticky sheet header: Glass Cancel | Title | Tinted Glass Primary
       return Column(
         mainAxisSize: MainAxisSize.min,

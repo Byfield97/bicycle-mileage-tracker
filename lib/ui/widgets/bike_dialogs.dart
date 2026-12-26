@@ -11,6 +11,7 @@ import '../../domain/models/component_categories.dart';
 import '../../state/providers.dart';
 import '../adaptive/adaptive_layout.dart';
 import '../theme/app_theme.dart';
+import 'accent_color_picker.dart';
 import 'bike_bar_icons.dart';
 import 'bike_photo_widget.dart';
 
@@ -57,6 +58,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
   late String _bikeType;
   late BikeBarStyle _iconStyle;
   late BikeBarCompanion _iconCompanion;
+  Color? _accentColor;
   bool _userManuallyPickedIcon = false;
 
   String? _existingPhotoFileName;
@@ -104,10 +106,12 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
     if (bike != null) {
       _iconStyle = resolveBikeBarStyle(bike);
       _iconCompanion = resolveBikeBarCompanion(bike);
+      _accentColor = colorFromHex(bike.accentColorHex);
       _userManuallyPickedIcon = bike.iconStyle != null;
     } else {
       _iconStyle = inferBikeBarStyle(bikeType: _bikeType);
       _iconCompanion = BikeBarCompanion.none;
+      _accentColor = null;
     }
   }
 
@@ -180,6 +184,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
       final effectiveCompanion = _iconStyle.supportsCompanion
           ? _iconCompanion.storageKey
           : BikeBarCompanion.none.storageKey;
+      final accentHex = _accentColor == null ? null : colorToHex(_accentColor!);
 
       final existing = widget.existingBike;
       AppHaptics.medium();
@@ -198,6 +203,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
           photoFileName: finalPhotoFileName,
           iconStyle: _iconStyle.storageKey,
           iconCompanion: effectiveCompanion,
+          accentColorHex: accentHex,
         );
         if (mounted) Navigator.of(context).pop(newId);
       } else {
@@ -217,6 +223,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
             photoFileName: Value(finalPhotoFileName),
             iconStyle: Value(_iconStyle.storageKey),
             iconCompanion: Value(effectiveCompanion),
+            accentColorHex: Value(accentHex),
           ),
         );
         if (mounted) Navigator.of(context).pop(existing.id);
@@ -268,6 +275,7 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                               _removePhoto ? null : _existingPhotoFileName,
                           bikeBarStyle: _iconStyle,
                           bikeBarCompanion: _iconCompanion,
+                          accentColor: _accentColor,
                           width: compact ? 98 : 118,
                           height: compact ? 70 : 80,
                         ),
@@ -357,14 +365,15 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                         ),
                         decoration: BoxDecoration(
                           color: selected
-                              ? scheme.primaryContainer.withValues(alpha: 0.65)
+                              ? (_accentColor ?? scheme.primary)
+                                  .withValues(alpha: 0.14)
                               : scheme.surfaceContainerHighest
                                   .withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            width: selected ? 1.8 : 1.0,
+                            width: selected ? 1.6 : 0.8,
                             color: selected
-                                ? AppTheme.stravaOrange
+                                ? (_accentColor ?? scheme.primary)
                                 : scheme.outlineVariant,
                           ),
                         ),
@@ -376,12 +385,8 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                               companion: selected
                                   ? _iconCompanion
                                   : BikeBarCompanion.none,
-                              color: selected
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurface,
-                              accentColor: selected
-                                  ? AppTheme.stravaOrange
-                                  : scheme.primary,
+                              color: scheme.onSurface,
+                              accentColor: _accentColor ?? scheme.primary,
                               width: 76,
                               height: 34,
                             ),
@@ -436,6 +441,26 @@ class _BikeEditorDialogState extends ConsumerState<_BikeEditorDialog> {
                 }).toList(),
               ),
             ],
+            const SizedBox(height: 14),
+
+            // Per-Bike Custom Accent Color Picker
+            Text(
+              'Bike Accent Color',
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            AccentColorPickerRow(
+              selectedColor: _accentColor,
+              defaultColor: AppleColors.of(context).accent,
+              defaultLabel: 'App Accent',
+              onChanged: (color) {
+                AppHaptics.selection();
+                setState(() => _accentColor = color);
+              },
+            ),
             const SizedBox(height: 16),
 
             TextFormField(
